@@ -71,6 +71,24 @@ vec3 starsMoon(vec3 d){ // night sky detail shared by the dome and water reflect
   c+=vec3(.85,.9,1.)*(smoothstep(.99988,.99994,md)*1.6+pow(md,60.)*.10+pow(md,8.)*.035)*uDio;
   return c*nm; }
 uniform vec4 uCursor;
+uniform sampler2D uWN;
+vec4 hexWN(vec2 uv, float seed){
+  vec2 dx=dFdx(uv), dy=dFdy(uv);
+  vec2 st=uv*2.;
+  vec2 sk=vec2(st.x-.57735027*st.y, 1.15470054*st.y);
+  vec2 b=floor(sk); vec3 t=vec3(fract(sk),0.); t.z=1.-t.x-t.y;
+  float s=step(0.,-t.z), s2=2.*s-1.;
+  float w1=-t.z*s2, w2=s-t.y*s2, w3=s-t.x*s2;
+  vec2 v1=b+vec2(s,s), v2=b+vec2(s,1.-s), v3=b+vec2(1.-s,s);
+  vec2 o1=fract(sin(vec2(dot(v1,vec2(127.1,311.7)),dot(v1,vec2(269.5,183.3)))+seed)*43758.5453);
+  vec2 o2=fract(sin(vec2(dot(v2,vec2(127.1,311.7)),dot(v2,vec2(269.5,183.3)))+seed)*43758.5453);
+  vec2 o3=fract(sin(vec2(dot(v3,vec2(127.1,311.7)),dot(v3,vec2(269.5,183.3)))+seed)*43758.5453);
+  vec4 a=textureGrad(uWN,uv+o1,dx,dy), c=textureGrad(uWN,uv+o2,dx,dy), d=textureGrad(uWN,uv+o3,dx,dy);
+  vec3 w=vec3(w1,w2,w3); w=w*w*w; w/=dot(w,vec3(1.));
+  vec2 m=(a.rg*2.-1.)*w.x+(c.rg*2.-1.)*w.y+(d.rg*2.-1.)*w.z;
+  m/=sqrt(dot(w,w));
+  return vec4(m, a.b*w.x+c.b*w.y+d.b*w.z, 1.);
+}
 vec3 cursorLight(vec3 w){ vec2 d=(w.xz-uCursor.xy)/max(uCursor.z,1e-3); float r2=dot(d,d);
   float ng=1.-smoothstep(-.05,.2,uSunElev);
   return vec3(1.,.82,.58)*(exp(-r2*1.2)*.10+exp(-r2*9.)*.08)*uCursor.w*(.6+.8*ng); }
@@ -90,16 +108,18 @@ vec3 fogged(vec3 c, vec3 wpos, float k){
 }
 `;
 
-export async function createCoastScene({ canvas, properties, reduce = false, mobile = false, onFrame, onPhase, onInteract }) {
+export async function createCoastScene({ canvas, properties, reduce = false, mobile = false, onFrame, onPhase, onInteract, onProgress = () => {} }) {
 	// geo.json is revalidated every load; its version stamp busts the long-cached images
 	const geo = await fetch('/geo/geo.json', { cache: 'no-cache' }).then((r) => r.json());
 	const ver = geo.meta.v ? `?v=${geo.meta.v}` : '';
+	onProgress(0.25);
 	const img = await new Promise((res, rej) => {
 		const i = new Image();
 		i.onload = () => res(i);
 		i.onerror = rej;
 		i.src = '/geo/terrain.png' + ver;
 	});
+	onProgress(0.6);
 	const M = geo.meta;
 	const KW = M.km[0], KH = M.km[1];
 	const BOT = 13, EXD = 22; // model base depth, bathymetry exaggeration
@@ -411,7 +431,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
 				fragmentShader:
 					COMMON +
-					`uniform sampler2D uMap, uWN; uniform vec2 uKM; uniform vec3 uRose; uniform vec4 uRip[8], uLH[4]; varying vec3 vW;
+					`uniform sampler2D uMap; uniform vec2 uKM; uniform vec3 uRose; uniform vec4 uRip[8], uLH[4]; varying vec3 vW;
         vec2 grad(vec2 p){ float e=.05, a=0., b=0., amp=1., fr=1.;
           for(int i=0;i<4;i++){ vec2 q=p*fr+vec2(uTime*.35*fr,uTime*.22);
             a+=(noise(q+vec2(e,0))-noise(q-vec2(e,0)))*amp; b+=(noise(q+vec2(0,e))-noise(q-vec2(0,e)))*amp; amp*=.55; fr*=2.1; }
@@ -430,13 +450,18 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
           vec2 g=vec2(0.); float rough=.0005; float caps=0.; float ripGlow=0.;
           { vec2 P=vW.xz;
             mat2 r1=mat2(.8,.6,-.6,.8), r2=mat2(.28,-.96,.96,.28);
-            vec4 tA=texture2D(uWN, r1*P/.38 + vec2(.021,.013)*uTime);
-            vec4 tB=texture2D(uWN, r2*P/1.35 + vec2(-.009,.012)*uTime);
-            vec4 tC=texture2D(uWN, P/.11 + vec2(.04,-.03)*uTime);
             const float SM=3.;
-            vec2 mA=(tA.rg*2.-1.)*SM, mB=(tB.rg*2.-1.)*SM, mC=(tC.rg*2.-1.)*SM;
+            vec4 tA=hexWN(r1*P/.38 + vec2(.021,.013)*uTime, 3.1);
+            vec4 tB=hexWN(r2*P/1.35 + vec2(-.009,.012)*uTime, 1.7);
+            vec4 tC=hexWN(P/.11 + vec2(.04,-.03)*uTime, 5.3);
+            vec2 mA=tA.rg*SM, mB=tB.rg*SM, mC=tC.rg*SM;
             float vA=max(tA.b*SM*SM*2.-dot(mA,mA),0.), vB=max(tB.b*SM*SM*2.-dot(mB,mB),0.), vC=max(tC.b*SM*SM*2.-dot(mC,mC),0.);
-            const float wA=.055, wB=.06, wC=.035;
+            // the sea is never uniform: wind gusts roughen drifting patches, calm slicks streak along the wind
+            vec2 wq=mat2(.8,-.6,.6,.8)*P;
+            float gust=noise(P*.09+vec2(uTime*.012,-uTime*.008))*.65+noise(P*.27-vec2(uTime*.02,0.))*.35;
+            float slick=smoothstep(.62,.8,noise(vec2(wq.x*.05,wq.y*.5)+vec2(0.,uTime*.01)));
+            float wind=mix(.35,1.55,smoothstep(.25,.8,gust))*(1.-.75*slick);
+            float wA=.055*wind, wB=.06*mix(1.,wind,.5), wC=.035*wind;
             g=transpose(r1)*mA*wA + transpose(r2)*mB*wB + mC*wC;
             rough+=wA*wA*vA+wB*wB*vB+wC*wC*vC; }
           vec3 n=normalize(vec3(-g.x,1.,-g.y));

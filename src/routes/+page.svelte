@@ -19,6 +19,21 @@
 		{ name: 'Закат', time: '19:40', at: 0.68 },
 		{ name: 'Ночь', time: '23:30', at: 1 }
 	];
+	// interludes between chapters: local progress 0..1 while the camera travels from one time of day to the next
+	const seg = (k) => Math.min(1, Math.max(0, (scrolled - DAY[k].at) / (DAY[k + 1].at - DAY[k].at)));
+	const bell = (x) => Math.max(0, Math.min(1, 1 - Math.abs(x - 0.5) / 0.3)) ** 1.5;
+	const lerpTime = (a, b, x) => {
+		const [ah, am] = a.split(':').map(Number), [bh, bm] = b.split(':').map(Number);
+		const m = Math.round(ah * 60 + am + (bh * 60 + bm - ah * 60 - am) * x);
+		return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+	};
+	const storyOn = $derived(stage.phase === 'over' && stage.webgl && !stage.explore);
+	const i0 = $derived(seg(0)), i1 = $derived(seg(1)), i2 = $derived(seg(2));
+	const interAmt = $derived(storyOn ? Math.max(bell(i0), bell(i1), bell(i2)) : 0);
+	$effect(() => {
+		stage.inter = interAmt;
+		return () => (stage.inter = 0);
+	});
 	const active = $derived(DAY.reduce((b, d, i) => (Math.abs(d.at - scrolled) < Math.abs(DAY[b].at - scrolled) ? i : b), 0));
 	function onScroll() {
 		const max = document.documentElement.scrollHeight - innerHeight;
@@ -56,6 +71,7 @@
 <svelte:window onscroll={onScroll} onresize={onScroll} />
 
 <div class="story" class:on={stage.phase === 'over' || !stage.webgl} class:aside={stage.explore}>
+	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c1" aria-labelledby="c1">
 		<small>День · побережье</small>
 		<h2 id="c1">378 километров моря</h2>
@@ -64,6 +80,7 @@
 			юге. Мы берём в работу только то, что стоит у воды.
 		</p>
 	</section>
+	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c2" aria-labelledby="c2">
 		<small>Закат · метраж</small>
 		<h2 id="c2">Честное расстояние до воды</h2>
@@ -72,12 +89,48 @@
 			по картам OpenStreetMap и показываем его на макете.
 		</p>
 	</section>
+	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c3" aria-labelledby="c3">
 		<small>Ночь · подбор</small>
 		<h2 id="c3">Огни, которые станут вашими</h2>
 		<p>Расскажите, какой берег вам ближе. Подберём объект, покажем его вживую и проведём сделку до ключей.</p>
 		<a class="cta" href="/kontakty">Подобрать объект</a>
 	</section>
+</div>
+
+<!-- transitions: one detail per change of light, driven by scroll -->
+<div class="inter" class:on={storyOn} aria-hidden="true">
+	<div class="it sun" style:opacity={bell(i0)} style:--t={i0}>
+		<svg viewBox="0 0 400 210">
+			<path class="arc" d="M10 200 A190 190 0 0 1 390 200" pathLength="1" />
+			<line x1="0" y1="200" x2="400" y2="200" />
+			<g style:transform={`rotate(${-180 + i0 * 90}deg)`} style:transform-origin="200px 200px">
+				<circle cx="390" cy="200" r="9" class="disc" />
+				<circle cx="390" cy="200" r="26" class="halo" />
+			</g>
+		</svg>
+		<b class="clock">{lerpTime('06:10', '13:00', i0)}</b>
+		<span>Солнце встаёт прямо из моря — восток здесь это вода</span>
+	</div>
+	<div class="it ruler" style:opacity={bell(i1)} style:--t={i1}>
+		<div class="scale">
+			{#each [['0', 0], ['100 м', 0.1], ['250 м', 0.25], ['500 м', 0.5], ['1 км', 1]] as [l, x]}
+				<i style:left="{x * 100}%" class:hit={i1 * 1.6 - 0.25 > x}><em>{l}</em></i>
+			{/each}
+			<s style:scale="{Math.min(1, Math.max(0, i1 * 1.6 - 0.25))} 1"></s>
+		</div>
+		<b class="clock">{lerpTime('13:00', '19:40', i1)}</b>
+		<span>Каждый метр до воды — по реальной береговой линии</span>
+	</div>
+	<div class="it lights" style:opacity={bell(i2)} style:--t={i2}>
+		<div class="counts">
+			<p><b>{Math.round(66688 * Math.min(1, i2 * 1.7)).toLocaleString('ru-RU')}</b><span>домов на макете</span></p>
+			<p><b>{Math.round(2600 * Math.min(1, Math.max(0, i2 * 1.7 - 0.15))).toLocaleString('ru-RU')}</b><span>огней на дорогах</span></p>
+			<p><b>4</b><span>маяка зажигаются</span></p>
+		</div>
+		<b class="clock">{lerpTime('19:40', '23:30', i2)}</b>
+		<span>Побережье включает огни</span>
+	</div>
 </div>
 
 <nav class="day" class:on={stage.phase === 'over' && stage.webgl && !stage.explore} aria-label="Время суток на макете">
@@ -88,7 +141,7 @@
 	{/each}
 </nav>
 
-<section class="index" class:on={listOn} class:away={scrolled > 0.08 && !stage.explore} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
+<section class="index" class:on={listOn} style:opacity={listOn ? 1 - interAmt : null} class:away={scrolled > 0.08 && !stage.explore} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
 	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? 'Скрыть' : 'Объекты'}</button>{/if}
 	<h2 id="objh">Объекты на карте</h2>
 	<ol>
@@ -152,6 +205,143 @@
 	}
 	.tab:hover {
 		border-color: var(--accent);
+	}
+	.gap {
+		height: 100vh;
+	}
+	.inter {
+		position: fixed;
+		inset: 0;
+		z-index: 2;
+		pointer-events: none;
+		display: grid;
+		place-items: center;
+		opacity: 0;
+		transition: opacity 0.6s var(--ease);
+	}
+	.inter.on {
+		opacity: 1;
+	}
+	.it {
+		grid-area: 1 / 1;
+		display: grid;
+		justify-items: center;
+		gap: 14px;
+		text-align: center;
+		translate: 0 calc((0.5 - var(--t)) * 60px);
+		text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7);
+	}
+	.it::before {
+		content: '';
+		position: absolute;
+		inset: -18% -30%;
+		background: radial-gradient(closest-side, rgba(2, 6, 10, 0.55), transparent);
+		z-index: -1;
+	}
+	.it {
+		position: relative;
+	}
+	.it > span {
+		font-size: 14px;
+		letter-spacing: 0.06em;
+		color: rgba(236, 239, 232, 0.85);
+	}
+	.clock {
+		font-weight: 400;
+		font-size: clamp(64px, 11vw, 150px);
+		line-height: 0.9;
+		letter-spacing: -0.04em;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.sun svg {
+		width: min(420px, 70vw);
+		overflow: visible;
+		margin-bottom: -40px;
+	}
+	.sun .arc {
+		fill: none;
+		stroke: rgba(255, 220, 170, 0.5);
+		stroke-width: 1;
+		stroke-dasharray: 1;
+		stroke-dashoffset: calc(1 - var(--t) * 0.55);
+	}
+	.sun line {
+		stroke: rgba(255, 255, 255, 0.2);
+	}
+	.sun .disc {
+		fill: #ffe2b0;
+	}
+	.sun .halo {
+		fill: rgba(255, 200, 130, 0.18);
+	}
+	.ruler .scale {
+		position: relative;
+		width: min(640px, 80vw);
+		height: 40px;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+		margin-bottom: 18px;
+	}
+	.ruler s {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: -1px;
+		height: 2px;
+		background: var(--accent);
+		transform-origin: left;
+		box-shadow: 0 0 12px var(--accent);
+	}
+	.ruler i {
+		position: absolute;
+		bottom: 0;
+		width: 1px;
+		height: 12px;
+		background: rgba(255, 255, 255, 0.35);
+		transition: background 0.3s;
+	}
+	.ruler i.hit {
+		background: var(--accent);
+	}
+	.ruler em {
+		position: absolute;
+		bottom: 18px;
+		left: 50%;
+		translate: -50% 0;
+		font-style: normal;
+		font-size: 12px;
+		white-space: nowrap;
+		color: var(--muted);
+		transition: color 0.3s;
+	}
+	.ruler i.hit em {
+		color: var(--ink);
+	}
+	.counts {
+		display: flex;
+		gap: clamp(24px, 5vw, 64px);
+		margin-bottom: 10px;
+	}
+	.counts p {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+	}
+	.counts b {
+		font-weight: 400;
+		font-size: clamp(22px, 2.6vw, 34px);
+		font-variant-numeric: tabular-nums;
+		color: #ffd29a;
+		text-shadow: 0 0 18px rgba(255, 180, 100, 0.5);
+	}
+	.counts span {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.it {
+			translate: none;
+		}
 	}
 	.chapter {
 		min-height: 100vh;

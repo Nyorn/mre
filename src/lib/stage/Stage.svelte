@@ -4,6 +4,7 @@
 	import { stage, sceneRef } from './state.svelte.js';
 	import { formatDistance, metersBetween } from '#lib/geo/math.js';
 	import { PLACES, AIRPORTS } from '#lib/geo/places.js';
+	import { COAST_VB, COAST_PATHS } from './coast-path.js';
 
 	const placeInfo = PLACES.map((pl) => {
 		const ap = AIRPORTS.map((a) => ({ a, m: metersBetween([pl.lat, pl.lon], [a.lat, a.lon]) })).sort((x, y) => x.m - y.m)[0];
@@ -183,7 +184,8 @@
 						mobile,
 						onFrame,
 						onPhase: (p) => (stage.phase = p),
-						onInteract: () => (stage.explore = true)
+						onInteract: () => (stage.explore = true),
+						onProgress: (v) => (prog = v)
 					})
 				)
 				.then((api) => {
@@ -218,6 +220,23 @@
 		};
 	});
 
+	// loader: real progress from the scene + a gentle creep so it never looks frozen
+	let prog = $state(0), shown = $state(0), minDone = $state(false);
+	onMount(() => {
+		const t0 = performance.now();
+		let raf;
+		const tick = () => {
+			const target = stage.ready ? 1 : Math.max(prog, Math.min(0.92, (performance.now() - t0) / 9000));
+			shown += (target - shown) * 0.08;
+			if (shown < 0.999) raf = requestAnimationFrame(tick);
+			else shown = 1;
+		};
+		raf = requestAnimationFrame(tick);
+		const mt = setTimeout(() => (minDone = true), 1100);
+		return () => (cancelAnimationFrame(raf), clearTimeout(mt));
+	});
+	const loaderOff = $derived(stage.ready && minDone && shown > 0.97);
+
 	const current = $derived(properties.find((x) => x.slug === slugFromPath(page.url.pathname)));
 </script>
 
@@ -226,7 +245,23 @@
 	<div class="dim" style:opacity={stage.dim}></div>
 </div>
 
-<div class="curtain" class:off={stage.ready} aria-hidden="true"></div>
+<div class="curtain" class:off={loaderOff} aria-hidden="true">
+	<div class="loader" style:--p={shown}>
+		<svg viewBox={COAST_VB} class="coast">
+			{#each COAST_PATHS as d}
+				<path {d} class="ghost" />
+			{/each}
+			{#each COAST_PATHS as d, i}
+				<path {d} pathLength="1" style:--d={i / COAST_PATHS.length} />
+			{/each}
+		</svg>
+		<div class="lbl">
+			<span class="brand">Sea Estate</span>
+			<span class="meta">Собираем побережье · <b>{Math.round(shown * 100)}%</b></span>
+			<i class="bar"><i></i></i>
+		</div>
+	</div>
+</div>
 
 <div
 	class="horizon"
@@ -236,7 +271,7 @@
 	aria-hidden="true"
 ></div>
 
-<div class="towns" class:on={showPins} bind:this={townsEl}>
+<div class="towns" class:on={showPins} style:--inter={stage.inter} bind:this={townsEl}>
 	{#each placeInfo as t, i}<button
 			class="t{t.tier}"
 			tabindex={showPins ? 0 : -1}
@@ -258,7 +293,7 @@
 	</aside>
 {/if}
 
-<nav class="pins" class:on={showPins} bind:this={pinsEl} aria-label="Объекты на карте">
+<nav class="pins" class:on={showPins} style:--inter={stage.inter} bind:this={pinsEl} aria-label="Объекты на карте">
 	{#each properties as p (p.slug)}
 		<a class="pin" href="/objects/{p.slug}" tabindex={showPins ? 0 : -1}>
 			<span class="stem"></span>
@@ -617,8 +652,105 @@
 		transition: opacity 1.4s var(--ease);
 		pointer-events: none;
 	}
+	.towns.on,
+	.pins.on {
+		opacity: calc(1 - var(--inter, 0) * 0.85) !important;
+	}
 	.curtain.off {
 		opacity: 0;
+	}
+	.loader {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		transition:
+			opacity 0.8s var(--ease),
+			scale 1.6s var(--ease);
+	}
+	.curtain.off .loader {
+		opacity: 0;
+		scale: 1.25;
+	}
+	.coast {
+		height: min(62vh, 560px);
+		overflow: visible;
+		filter: drop-shadow(0 0 10px rgba(255, 196, 130, 0.45));
+	}
+	.coast path {
+		fill: none;
+		stroke: #f1c48d;
+		stroke-linecap: round;
+		vector-effect: non-scaling-stroke;
+		stroke-dasharray: 1;
+		/* each piece of coast draws in turn, north to south, following the real progress */
+		stroke-dashoffset: calc(1 - clamp(0, (var(--p) * 1.15 - var(--d)) * 6, 1));
+		opacity: calc(0.35 + 0.65 * clamp(0, (var(--p) * 1.15 - var(--d)) * 6, 1));
+	}
+	.coast path {
+		stroke-width: 1.4;
+	}
+	.coast path.ghost {
+		stroke: rgba(241, 196, 141, 0.14);
+		stroke-dasharray: none;
+		stroke-dashoffset: 0;
+		opacity: 1;
+	}
+	.lbl {
+		position: absolute;
+		left: 50%;
+		bottom: max(9vh, 56px);
+		translate: -50% 0;
+		display: grid;
+		justify-items: center;
+		gap: 10px;
+		color: var(--ink);
+	}
+	.brand {
+		font-size: 13px;
+		letter-spacing: 0.32em;
+		text-transform: uppercase;
+	}
+	.meta {
+		font-size: 12px;
+		color: var(--muted);
+		letter-spacing: 0.04em;
+	}
+	.meta b {
+		font-weight: 400;
+		color: var(--accent);
+		font-variant-numeric: tabular-nums;
+	}
+	.bar {
+		width: 160px;
+		height: 1px;
+		background: rgba(255, 255, 255, 0.12);
+		overflow: hidden;
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		width: 100%;
+		background: var(--accent);
+		transform-origin: left;
+		scale: var(--p) 1;
+	}
+	.loader::after {
+		/* slow swell of light behind the coast */
+		content: '';
+		position: absolute;
+		width: 60vmin;
+		height: 60vmin;
+		border-radius: 50%;
+		background: radial-gradient(closest-side, rgba(240, 170, 110, 0.12), transparent);
+		animation: swell 3.2s ease-in-out infinite;
+		z-index: -1;
+	}
+	@keyframes swell {
+		50% {
+			scale: 1.25;
+			opacity: 0.6;
+		}
 	}
 	.horizon {
 		position: fixed;

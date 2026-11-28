@@ -9,7 +9,9 @@ export const stage = $state({
 	/** user is exploring the map with the free camera */
 	explore: false,
 	/** 0..1 home scroll story: dawn → day → sunset → night */
-	day: 0
+	day: 0,
+	/** 0..1 how much a story interlude covers the screen (map labels step back) */
+	inter: 0
 });
 
 /** Imperative handle to the scene API (set by <Stage>). */
