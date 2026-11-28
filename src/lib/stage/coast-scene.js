@@ -1547,6 +1547,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	const touch = () => {
 		if (!ctrl.touched) {
 			ctrl.touched = true;
+			canvas.style.touchAction = 'none'; // exploring: one finger drives the map instead of scrolling the story
 			onInteract?.();
 		}
 	};
@@ -1566,7 +1567,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		if (!canUse()) return;
 		if (e.pointerType === 'touch') {
 			ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-			if (ptrs.size < 2) return; // one finger scrolls the page; two fingers drive the map
+			if (ptrs.size < 2 && !ctrl.touched) return; // story: one finger scrolls the page; two fingers drive the map
 			for (const id of ptrs.keys()) canvas.setPointerCapture?.(id);
 			gesture = 'pan';
 			return;
@@ -1581,7 +1582,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		const prev = ptrs.get(e.pointerId);
 		const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
 		if (ptrs.size === 1) {
-			if (e.pointerType === 'touch') return;
+			if (e.pointerType === 'touch' && !ctrl.touched) return;
 			if (gesture === 'rotate') {
 				ctrl.az -= dx * 0.005;
 				ctrl.pol = ctrl.pol - dy * 0.004;
@@ -1596,7 +1597,15 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const a0 = Math.atan2(prev.y - other.y, prev.x - other.x), a1 = Math.atan2(e.clientY - other.y, e.clientX - other.x);
 			if (d0 > 0 && d1 > 0) ctrl.dist *= d0 / d1;
 			ctrl.az += a1 - a0;
-			pan(dx / 2, dy / 2);
+			// both fingers sliding up/down together tilt the view (like map apps); otherwise they pan
+			const odx = other.vx || 0, ody = other.vy || 0;
+			prev.vx = dx;
+			prev.vy = dy;
+			if (Math.abs(dy) > Math.abs(dx) * 1.5 && dy * ody > 0 && Math.abs(ody) > Math.abs(odx)) {
+				ctrl.pol -= dy * 0.003;
+				clampCtrl();
+				touch();
+			} else pan(dx / 2, dy / 2);
 		}
 		prev.x = e.clientX;
 		prev.y = e.clientY;
@@ -1655,11 +1664,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			? { pos: world(42.82, 28.35).setY(30), tgt: world(42.55, 27.6).setY(0) }
 			: { pos: world(42.8, 28.22).setY(13), tgt: world(42.56, 27.6).setY(0) }],
 		[1, mobile
-			? { pos: world(42.98, 28.62).setY(16), tgt: world(42.98, 27.9).setY(1) }
+			? { pos: world(42.93, 28.17).setY(7), tgt: world(43.2, 27.93).setY(1) }
 			: { pos: world(43.0, 28.62).setY(8.5), tgt: world(42.98, 27.92).setY(1.2) }]
 	];
 	const _sp = new THREE.Vector3(), _st = new THREE.Vector3();
-	let storyShift = 0;
+	let storyShift = 0, mobLift = 0;
 	const SHIFT = [[0, 0.12], [0.34, 1], [0.68, 1], [1, 0.55]];
 	const shiftAt = (p) => {
 		for (let i = 1; i < SHIFT.length; i++) if (p <= SHIFT[i][0]) {
@@ -1793,6 +1802,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		},
 		async resetView() {
 			ctrl.touched = false; // the story camera glides back to the pose for the current time of day
+			canvas.style.touchAction = 'pan-y';
+		},
+		explore() {
+			touch();
 		},
 		setPaused(v) { paused = v; },
 		destroy() {
@@ -1942,6 +1955,14 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			look.addScaledVector(right, -0.2 * d * storyShift);
 		}
 		camera.lookAt(look);
+		// phones: the text sits in the lower half, so lift the picture into the upper part of the screen
+		if (mobile) {
+			const want = story ? (innerHeight < 720 ? -0.1 : -0.07) + 0.24 * Math.min(1, dayP / 0.12) : 0; // hero: drop the model below the title
+			mobLift += (want - mobLift) * (1 - Math.exp(-dt * 2.5));
+			const w = innerWidth, h = innerHeight;
+			if (Math.abs(mobLift) > 0.002) camera.setViewOffset(w, h, 0, mobLift * h, w, h);
+			else if (camera.view?.enabled) camera.clearViewOffset();
+		}
 		const nearP = Math.min(6, Math.max(0.05, camera.position.y * 0.12));
 		if (Math.abs(nearP - camera.near) > 1e-3) {
 			camera.near = nearP;

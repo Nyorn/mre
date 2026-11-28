@@ -37,6 +37,8 @@
 	let horizonDrawn = $state(false);
 
 	const showPins = $derived(stage.phase === 'over' && page.url.pathname === '/');
+	// a story chapter's text is on screen (phones: keep map labels out of the lower half)
+	const storyText = $derived(showPins && stage.day > 0.05 && !stage.explore);
 	const pinPlaces = new Set(properties.map((p) => p.place));
 	const showSkip = $derived(stage.phase === 'intro' || stage.phase === 'turn');
 	const slugFromPath = (p) => (p.startsWith('/objects/') ? p.slice(9).replace(/[/]$/, '') : null);
@@ -271,7 +273,7 @@
 	aria-hidden="true"
 ></div>
 
-<div class="towns" class:on={showPins} style:--inter={stage.inter} bind:this={townsEl}>
+<div class="towns" class:on={showPins} class:story={storyText} style:--inter={stage.inter} bind:this={townsEl}>
 	{#each placeInfo as t, i}<button
 			class="t{t.tier}"
 			tabindex={showPins ? 0 : -1}
@@ -293,7 +295,7 @@
 	</aside>
 {/if}
 
-<nav class="pins" class:on={showPins} style:--inter={stage.inter} bind:this={pinsEl} aria-label="Объекты на карте">
+<nav class="pins" class:on={showPins} class:story={storyText} style:--inter={stage.inter} bind:this={pinsEl} aria-label="Объекты на карте">
 	{#each properties as p (p.slug)}
 		<a class="pin" href="/objects/{p.slug}" tabindex={showPins ? 0 : -1}>
 			<span class="stem"></span>
@@ -317,9 +319,12 @@
 			<button onclick={() => { stage.explore = false; sceneRef.api?.resetView(); }}>Вернуться к истории</button>
 		{:else}
 			<span>Колесо — время суток · потяните карту, чтобы исследовать её самому</span>
+			<button class="mob" aria-label="Исследовать карту" onclick={() => { stage.explore = true; sceneRef.api?.explore(); }}>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3" /></svg>
+			</button>
 		{/if}
 	</div>
-	<div class="compass" aria-label="Ракурс">
+	<div class="compass" class:ex={stage.explore} aria-label="Ракурс">
 		<button aria-label="Наклонить выше" onclick={() => sceneRef.api?.orbit(0, -0.18)}>▲</button>
 		<div class="row">
 			<button aria-label="Повернуть влево" onclick={() => sceneRef.api?.orbit(-0.4, 0)}>⟲</button>
@@ -489,6 +494,9 @@
 		border-radius: 2px;
 		font-size: 13px;
 	}
+	.mapctl button.mob {
+		display: none;
+	}
 	.mapctl button:hover {
 		border-color: var(--accent);
 	}
@@ -655,6 +663,12 @@
 	.towns.on,
 	.pins.on {
 		opacity: calc(1 - var(--inter, 0) * 0.85) !important;
+	}
+	@media (max-width: 760px) {
+		.towns.story,
+		.pins.story {
+			mask-image: linear-gradient(#000 40%, transparent 54%);
+		}
 	}
 	.curtain.off {
 		opacity: 0;
@@ -887,7 +901,17 @@
 		.sound {
 			font-size: 0;
 			gap: 0;
-			top: 26px;
+			top: 19px;
+			left: 150px;
+			translate: none;
+			width: 32px;
+			height: 32px;
+			padding: 0;
+			justify-content: center;
+			border: 1px solid var(--line);
+			border-radius: 50%;
+			background: rgba(3, 9, 13, 0.35);
+			backdrop-filter: blur(6px);
 		}
 		.mapctl {
 			left: auto;
@@ -901,6 +925,40 @@
 		}
 		.compass {
 			display: none;
+			top: auto;
+			bottom: 24px;
+		}
+		.compass.ex {
+			display: grid;
+		}
+		.compass button {
+			width: 38px;
+			height: 38px;
+			font-size: 14px;
+		}
+		.compass .dial {
+			width: 50px;
+			height: 50px;
+		}
+		.mapctl button.mob {
+			display: grid;
+			place-items: center;
+			width: 38px;
+			height: 38px;
+			padding: 0;
+			border-radius: 50%;
+		}
+		.mapctl button.mob svg {
+			width: 18px;
+			height: 18px;
+			fill: none;
+			stroke: currentColor;
+			stroke-width: 1.4;
+			stroke-linecap: round;
+		}
+		.compass {
+			right: auto;
+			left: var(--gutter);
 		}
 		.ticker {
 			display: none;

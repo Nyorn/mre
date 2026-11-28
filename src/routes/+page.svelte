@@ -115,7 +115,7 @@
 	<div class="it ruler" style:opacity={bell(i1)} style:--t={i1}>
 		<div class="scale">
 			{#each [['0', 0], ['100 м', 0.1], ['250 м', 0.25], ['500 м', 0.5], ['1 км', 1]] as [l, x]}
-				<i style:left="{x * 100}%" class:hit={i1 * 1.6 - 0.25 > x}><em>{l}</em></i>
+				<i style:left="{x * 100}%" class:hit={i1 * 1.6 - 0.25 > x} class:minor={x === 0.1}><em>{l}</em></i>
 			{/each}
 			<s style:scale="{Math.min(1, Math.max(0, i1 * 1.6 - 0.25))} 1"></s>
 		</div>
@@ -141,7 +141,7 @@
 	{/each}
 </nav>
 
-<section class="index" class:on={listOn} style:opacity={listOn ? 1 - interAmt : null} class:away={scrolled > 0.08 && !stage.explore} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
+<section class="index" class:on={listOn} style:--inter={interAmt} class:away={scrolled > 0.08 && !stage.explore} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
 	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? 'Скрыть' : 'Объекты'}</button>{/if}
 	<h2 id="objh">Объекты на карте</h2>
 	<ol>
@@ -468,6 +468,10 @@
 			top: auto;
 			bottom: 14px;
 		}
+		.day button {
+			min-height: 36px;
+			padding: 6px 13px;
+		}
 		.day button span {
 			display: none;
 		}
@@ -540,7 +544,7 @@
 			translate 0.9s var(--ease);
 	}
 	.index.on {
-		opacity: 1;
+		opacity: calc(1 - var(--inter, 0));
 		translate: 0 0;
 		pointer-events: auto;
 	}
@@ -608,7 +612,10 @@
 			font-size: 15px;
 		}
 		.index {
-			bottom: 12px;
+			bottom: 62px;
+		}
+		.ruler i.minor em {
+			display: none;
 		}
 		.index ol {
 			background: rgba(3, 9, 13, 0.6);
@@ -620,6 +627,20 @@
 		}
 		.note {
 			display: none;
+		}
+	}
+	@media (max-width: 760px) and (max-height: 720px) {
+		h1 {
+			font-size: 40px;
+		}
+		.hero {
+			top: 72px;
+		}
+		.hero p {
+			font-size: 14px;
+		}
+		li a {
+			padding: 8px;
 		}
 	}
 	@media (max-height: 760px) and (min-width: 761px) {
