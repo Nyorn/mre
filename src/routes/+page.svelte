@@ -1,9 +1,13 @@
 <script>
 	import { stage } from '#lib/stage/state.svelte.js';
 	import { formatDistance } from '#lib/geo/math.js';
+	import LeadForm from '#lib/LeadForm.svelte';
 
 	let { data } = $props();
-	const words = ['Дом', 'на', 'первой', 'линии'];
+	const words = ['Дом', 'у', 'моря.'];
+	let storyEl = $state();
+	/** 0..1: how far the page has scrolled past the story into the info sheet */
+	let past = $state(0);
 	const listOn = $derived(stage.phase === 'over' || !stage.webgl);
 	let scrolled = $state(0);
 	let listOpen = $state(false);
@@ -35,19 +39,62 @@
 		return () => (stage.inter = 0);
 	});
 	const active = $derived(DAY.reduce((b, d, i) => (Math.abs(d.at - scrolled) < Math.abs(DAY[b].at - scrolled) ? i : b), 0));
+	// time of day follows the story only; the info sheet below keeps the night and dims it
+	const storyMax = () => (storyEl ? storyEl.offsetTop + storyEl.offsetHeight - innerHeight : 0);
 	function onScroll() {
-		const max = document.documentElement.scrollHeight - innerHeight;
-		scrolled = max > 0 ? Math.min(1, scrollY / max) : 0;
+		const max = storyMax();
+		scrolled = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+		past = max > 0 ? Math.min(1, Math.max(0, (scrollY - max) / (innerHeight * 0.6))) : 0;
 		stage.day = scrolled;
+		stage.dim = past * 0.84;
+		stage.sheet = past > 0.05;
 	}
 	function jump(at) {
-		const max = document.documentElement.scrollHeight - innerHeight;
-		scrollTo({ top: at * max, behavior: 'smooth' });
+		scrollTo({ top: at * storyMax(), behavior: 'smooth' });
 	}
 	$effect(() => {
 		stage.dim = 0;
 		onScroll();
-		return () => (stage.day = 0);
+		return () => {
+			stage.day = 0;
+			stage.dim = 0;
+			stage.sheet = false;
+		};
+	});
+	const services = [
+		['Подбор', 'Присылаем только то, что прошло наш фильтр: метраж до моря, состояние, документы, расходы на содержание. Показываем вживую или по видеосвязи.'],
+		['Проверка', 'Нотариальный акт собственника, справка об обременениях из Имущественного регистра, кадастровая схема, для новостроек — документ о вводе в эксплуатацию. Если в документах что-то не так, мы вам об этом скажем.'],
+		['Документы для иностранца', 'ЛНЧ, банковский счёт в Болгарии, переводы, нотариальная доверенность, регистрация в BULSTAT в течение 7 дней после сделки.'],
+		['Сделка', 'Предварительный договор, задаток, нотариальный акт. В тот же день нотариус подаёт акт в Имущественный регистр, мы контролируем регистрацию.'],
+		['После ключей', 'Местный налог и такса за мусор, вода, свет, интернет, договор с управляющей компанией комплекса. По желанию — управление и сдача в аренду.']
+	];
+	const costs = [
+		['Местный налог на переход права', '2–2,5 %', 'зависит от общины'],
+		['Нотариус', 'около 1 %', ''],
+		['Регистрация в Имущественном регистре', '0,1 %', ''],
+		['Переводы и доверенность', '⟦по факту⟧', ''],
+		['Наши услуги', '⟦уточняется⟧', '']
+	];
+	const faq = [
+		['Может ли иностранец купить квартиру?', 'Да. Квартиры и дома иностранцы покупают без ограничений, на своё имя.'],
+		['А дом с землёй?', 'Граждане ЕС покупают землю на своё имя. Для остальных землю под домом оформляем через болгарскую фирму (ЕООД) — зарегистрируем её сами.'],
+		['Нужно ли приезжать на сделку?', 'Нет. Объект покажем по видео, а подписать можно по нотариальной доверенности.'],
+		['Сколько стоит содержание?', 'Ежегодный налог на недвижимость и такса за мусор, в комплексах — ещё взнос за обслуживание. По каждому объекту называем сумму заранее.'],
+		['Можно ли сдавать квартиру?', 'Да. Подскажем, как оформить сдачу, и при желании возьмём управление на себя.']
+	];
+	const sofia = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit', hour12: false });
+	const sofiaHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Sofia', hour: 'numeric', hour12: false }).format(new Date()));
+	let nowBg = $state('');
+	let open = $state(true);
+	$effect(() => {
+		const tick = () => {
+			nowBg = sofia.format(new Date());
+			const h = sofiaHour();
+			open = h >= 9 && h < 20;
+		};
+		tick();
+		const t = setInterval(tick, 30000);
+		return () => clearInterval(t);
 	});
 </script>
 
@@ -55,7 +102,7 @@
 	<title>Sea Estate — недвижимость на первой линии болгарского побережья</title>
 	<meta
 		name="description"
-		content="Несколько отобранных объектов на Черноморском побережье Болгарии: Балчик, Свети Влас, Несебр, Созополь. У каждого честно измерено расстояние до моря."
+		content="Квартиры и дома на первой и второй линии болгарского побережья. Подбор, проверка документов, ЛНЧ и сопровождение сделки до ключей. Расстояние до моря — честно измерено."
 	/>
 </svelte:head>
 
@@ -65,37 +112,113 @@
 			<span class="w" style:--i={i}><span>{w}</span></span>{' '}
 		{/each}
 	</h1>
-	<p>Несколько объектов на болгарском побережье. У каждого честно измерено расстояние до воды.</p>
+	<p class="sub2">В метрах, а не в словах</p>
+	<p>Квартиры и дома на первой и второй линии болгарского побережья. Подбираем, проверяем документы и ведём сделку до ключей.</p>
+	<a class="cta hcta" href="#zayavka">Подобрать объект</a>
 </section>
 
 <svelte:window onscroll={onScroll} onresize={onScroll} />
 
-<div class="story" class:on={stage.phase === 'over' || !stage.webgl} class:aside={stage.explore}>
+<div class="story" bind:this={storyEl} class:on={stage.phase === 'over' || !stage.webgl} class:aside={stage.explore}>
 	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c1" aria-labelledby="c1">
-		<small>День · побережье</small>
-		<h2 id="c1">378 километров моря</h2>
+		<small>День · выбор берега</small>
+		<h2 id="c1">378 километров. Подскажем, где ваш</h2>
 		<p>
-			От Дуранкулака на севере до Резово у турецкой границы. Скалы и тихие бухты на севере, длинные песчаные пляжи на
-			юге. Мы берём в работу только то, что стоит у воды.
+			На севере — скалы и тихие бухты, в центре — курорты и марины, на юге — длинные пляжи и старые города. Спросим, как
+			вы будете жить, и сузим поиск до одного-двух мест.
 		</p>
 	</section>
 	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c2" aria-labelledby="c2">
-		<small>Закат · метраж</small>
-		<h2 id="c2">Честное расстояние до воды</h2>
+		<small>Закат · честный метраж</small>
+		<h2 id="c2">Первая линия — когда между вами и морем только пляж</h2>
 		<p>
-			«Первая линия» в объявлениях часто значит «где-то недалеко». Мы меряем путь от дома до реальной береговой линии
-			по картам OpenStreetMap и показываем его на макете.
+			В объявлениях «первой линией» называют всё подряд, иногда и в километре от воды. У нас у каждого объекта указано
+			точное расстояние до берега — меряем по береговой линии на карте. Вторая линия — через дорогу или один ряд домов:
+			дешевле, а море рядом.
 		</p>
 	</section>
 	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c3" aria-labelledby="c3">
-		<small>Ночь · подбор</small>
-		<h2 id="c3">Огни, которые станут вашими</h2>
-		<p>Расскажите, какой берег вам ближе. Подберём объект, покажем его вживую и проведём сделку до ключей.</p>
-		<a class="cta" href="/kontakty">Подобрать объект</a>
+		<small>Ночь · до ключей</small>
+		<h2 id="c3">Пока вы спите, мы проверяем документы</h2>
+		<p>
+			Собственник и обременения, ЛНЧ, счёт, нотариус, регистрация. Можно купить, не приезжая, — по нотариальной
+			доверенности. После сделки переоформим коммунальные договоры и поможем сдавать жильё.
+		</p>
+		<a class="cta" href="#uslugi">Что мы берём на себя ↓</a>
 	</section>
+</div>
+
+<div class="more" class:on={past > 0.02}>
+	<section id="uslugi" class="blk" aria-labelledby="sh">
+		<small class="k">Услуги</small>
+		<h2 id="sh">Берём на себя всё, кроме выбора вида из окна</h2>
+		<ol class="svc">
+			{#each services as [t, d], i}
+				<li><span class="n">{String(i + 1).padStart(2, '0')}</span><h3>{t}</h3><p>{d}</p></li>
+			{/each}
+		</ol>
+	</section>
+
+	<section class="blk two" aria-labelledby="ch">
+		<div>
+			<small class="k">Расходы</small>
+			<h2 id="ch">Сверх цены — около 3–4 %</h2>
+			<p class="lead">Ставки меняются, поэтому точную сумму по вашему объекту назовём до задатка.</p>
+			<a class="more-link" href="/kak-kupit">Как проходит покупка, по шагам →</a>
+		</div>
+		<dl class="costs">
+			{#each costs as [k, v, note]}
+				<div><dt>{k}{#if note}<em>{note}</em>{/if}</dt><dd class:ph={v.startsWith('⟦')}>{v}</dd></div>
+			{/each}
+		</dl>
+	</section>
+
+	<section class="blk" aria-labelledby="wh">
+		<small class="k">Почему мы</small>
+		<h2 id="wh">Одна команда от подбора до ключей</h2>
+		<ul class="why">
+			<li><b class="ph">⟦N⟧ лет</b><span>работаем на побережье</span></li>
+			<li><b class="ph">⟦N⟧</b><span>закрытых сделок</span></li>
+			<li><b>RU · UA · BG · EN</b><span>сопровождаем и переводим документы</span></li>
+			<li><b>По карте</b><span>метраж до моря у каждого объекта, без округлений «на глаз»</span></li>
+		</ul>
+	</section>
+
+	<section class="blk two" aria-labelledby="fh">
+		<div>
+			<small class="k">Вопросы</small>
+			<h2 id="fh">Что спрашивают чаще всего</h2>
+		</div>
+		<div class="faq">
+			{#each faq as [q, a]}
+				<details><summary>{q}</summary><p>{a}</p></details>
+			{/each}
+		</div>
+	</section>
+
+	<section id="zayavka" class="blk two final" aria-labelledby="zh">
+		<div>
+			<small class="k">Заявка</small>
+			<h2 id="zh">Расскажите, какой берег вам ближе</h2>
+			<p class="lead">Город, бюджет, для жизни или для аренды. Ответим по телефону, в WhatsApp или Telegram.</p>
+			<p class="now"><i class:open></i>В Болгарии сейчас {nowBg} · {open ? 'мы на связи' : 'ответим утром, с 9:00'}</p>
+			<ul class="contacts">
+				<li><a href="tel:+359895340006">+359 895 340 006</a></li>
+				<li><a href="tel:+359877580966">+359 877 580 966</a></li>
+				<li><a href="tel:+380930535525">+38 093 053 55 25</a></li>
+				<li><a href="mailto:sales@sea-estate.com">sales@sea-estate.com</a></li>
+			</ul>
+		</div>
+		<div class="formbox"><LeadForm subject="Главная — подбор" /></div>
+	</section>
+
+	<footer class="foot">
+		<span>© 2026 Sea Estate · Первая линия · Болгария</span>
+		<span>Демо-объекты помечены. Сгенерированные изображения подписаны «визуализация».</span>
+	</footer>
 </div>
 
 <!-- transitions: one detail per change of light, driven by scroll -->
@@ -133,7 +256,7 @@
 	</div>
 </div>
 
-<nav class="day" class:on={stage.phase === 'over' && stage.webgl && !stage.explore} aria-label="Время суток на макете">
+<nav class="day" class:on={stage.phase === 'over' && stage.webgl && !stage.explore && past < 0.3} aria-label="Время суток на макете">
 	{#each DAY as d, i}
 		<button class:act={i === active} onclick={() => jump(d.at)}>
 			<i></i><span>{d.name}</span><b>{d.time}</b>
@@ -141,7 +264,7 @@
 	{/each}
 </nav>
 
-<section class="index" class:on={listOn} style:--inter={interAmt} class:away={scrolled > 0.08 && !stage.explore} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
+<section class="index" class:on={listOn} style:--inter={interAmt} class:away={scrolled > 0.08 && !stage.explore} class:gone={past > 0.05} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
 	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? 'Скрыть' : 'Объекты'}</button>{/if}
 	<h2 id="objh">Объекты на карте</h2>
 	<ol>
@@ -518,6 +641,288 @@
 	.hero.on .w > span {
 		translate: 0 0;
 		transition: translate 1.3s var(--ease) calc(var(--base) + var(--i) * 0.2s);
+	}
+	.hero .sub2 {
+		margin-top: 14px;
+		font-size: clamp(20px, 2.2vw, 30px);
+		letter-spacing: -0.02em;
+		color: var(--accent);
+		max-width: none;
+	}
+	.hero .sub2 + p {
+		margin-top: 12px;
+	}
+	.hcta {
+		display: inline-block;
+		opacity: 0;
+		transition:
+			opacity 1.2s var(--ease) calc(var(--base) + 1.4s),
+			background 0.3s;
+	}
+	.hero.on .hcta {
+		opacity: 1;
+	}
+	.hero:not(.on) .hcta {
+		pointer-events: none;
+	}
+	.index.on.gone {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.more {
+		position: relative;
+		z-index: 3;
+		pointer-events: auto;
+		padding: 18vh var(--gutter) 0;
+		display: grid;
+		gap: clamp(90px, 14vh, 160px);
+		max-width: 1240px;
+		opacity: 0;
+		transition: opacity 0.9s var(--ease);
+	}
+	.more.on {
+		opacity: 1;
+	}
+	.blk {
+		scroll-margin-top: 90px;
+		display: grid;
+		gap: 22px;
+		align-content: start;
+	}
+	.blk.two {
+		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+		gap: clamp(28px, 6vw, 90px);
+	}
+	.blk.two > div:first-child {
+		display: grid;
+		gap: 18px;
+		align-content: start;
+	}
+	.k {
+		font-size: 11px;
+		letter-spacing: 0.2em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+	.blk h2 {
+		font-size: clamp(32px, 4.2vw, 58px);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.035em;
+		color: var(--ink);
+		margin: 0;
+		max-width: 16ch;
+	}
+	.lead {
+		font-size: 17px;
+		line-height: 1.55;
+		color: var(--muted);
+		max-width: 460px;
+	}
+	.svc {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		border-top: 1px solid var(--line);
+		margin-top: 18px;
+		background: none;
+	}
+	.svc li {
+		padding: 22px 22px 8px 0;
+		display: grid;
+		gap: 10px;
+		align-content: start;
+		border-right: 1px solid var(--line);
+		padding-left: 18px;
+	}
+	.svc li:first-child {
+		padding-left: 0;
+	}
+	.svc li:last-child {
+		border-right: 0;
+	}
+	.svc .n {
+		font-size: 12px;
+		color: var(--accent);
+		font-variant-numeric: tabular-nums;
+	}
+	.svc h3 {
+		font-weight: 500;
+		font-size: 19px;
+		letter-spacing: -0.015em;
+	}
+	.svc p,
+	.faq p {
+		font-size: 14.5px;
+		line-height: 1.55;
+		color: var(--muted);
+	}
+	.costs {
+		border-top: 1px solid var(--line);
+	}
+	.costs div {
+		display: flex;
+		justify-content: space-between;
+		gap: 20px;
+		padding: 16px 0;
+		border-bottom: 1px solid var(--line);
+		font-size: 16px;
+	}
+	.costs dt em {
+		display: block;
+		font-style: normal;
+		font-size: 12.5px;
+		color: var(--muted);
+		margin-top: 4px;
+	}
+	.costs dd {
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		color: var(--accent);
+	}
+	.ph {
+		color: var(--muted) !important;
+		border: 1px dashed rgba(236, 239, 232, 0.3);
+		padding: 0 6px;
+		font-weight: 400;
+	}
+	.more-link {
+		color: var(--ink);
+		font-size: 15px;
+		text-underline-offset: 4px;
+		text-decoration-color: var(--accent);
+	}
+	.why {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 1px;
+		background: var(--line);
+		border: 1px solid var(--line);
+	}
+	.why li {
+		background: var(--ground);
+		padding: 26px 22px;
+		display: grid;
+		gap: 10px;
+		align-content: start;
+	}
+	.why b {
+		font-weight: 500;
+		font-size: clamp(24px, 2.6vw, 36px);
+		letter-spacing: -0.03em;
+		justify-self: start;
+	}
+	.why span {
+		font-size: 14px;
+		color: var(--muted);
+		line-height: 1.45;
+	}
+	.faq details {
+		border-bottom: 1px solid var(--line);
+	}
+	.faq details:first-child {
+		border-top: 1px solid var(--line);
+	}
+	.faq summary {
+		cursor: pointer;
+		list-style: none;
+		padding: 18px 36px 18px 0;
+		font-size: 17px;
+		position: relative;
+	}
+	.faq summary::-webkit-details-marker {
+		display: none;
+	}
+	.faq summary::after {
+		content: '+';
+		position: absolute;
+		right: 4px;
+		top: 14px;
+		font-size: 22px;
+		color: var(--accent);
+		transition: rotate 0.3s var(--ease);
+	}
+	.faq details[open] summary::after {
+		rotate: 45deg;
+	}
+	.faq details p {
+		padding: 0 0 20px;
+		max-width: 560px;
+	}
+	.now {
+		font-size: 14px;
+		color: var(--muted);
+		display: flex;
+		align-items: center;
+		gap: 9px;
+	}
+	.now i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--muted);
+	}
+	.now i.open {
+		background: #7ee0a1;
+		box-shadow: 0 0 8px #7ee0a1;
+	}
+	.contacts {
+		list-style: none;
+		display: grid;
+		gap: 6px;
+		font-size: 16px;
+	}
+	.contacts a {
+		text-decoration: none;
+		display: inline;
+		padding: 0;
+		border: 0;
+		font-size: 16px;
+	}
+	.contacts a::before {
+		display: none;
+	}
+	.contacts a:hover {
+		color: var(--accent);
+	}
+	.formbox {
+		align-self: start;
+		border: 1px solid var(--line);
+		padding: clamp(20px, 3vw, 36px);
+		background: rgba(3, 9, 13, 0.5);
+		backdrop-filter: blur(8px);
+	}
+	.foot {
+		display: flex;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 12px;
+		padding: 28px 0 34px;
+		border-top: 1px solid var(--line);
+		font-size: 12.5px;
+		color: var(--muted);
+	}
+	@media (max-width: 980px) {
+		.svc {
+			grid-template-columns: 1fr;
+		}
+		.svc li,
+		.svc li:first-child {
+			border-right: 0;
+			border-bottom: 1px solid var(--line);
+			padding: 18px 0;
+			grid-template-columns: 44px 1fr;
+		}
+		.svc li p {
+			grid-column: 2;
+		}
+		.why {
+			grid-template-columns: 1fr 1fr;
+		}
+		.blk.two {
+			grid-template-columns: 1fr;
+		}
 	}
 	.hero p {
 		margin-top: 22px;

@@ -36,7 +36,7 @@
 	let tapeValue = $state('');
 	let horizonDrawn = $state(false);
 
-	const showPins = $derived(stage.phase === 'over' && page.url.pathname === '/');
+	const showPins = $derived(stage.phase === 'over' && page.url.pathname === '/' && !stage.sheet);
 	// a story chapter's text is on screen (phones: keep map labels out of the lower half)
 	const storyText = $derived(showPins && stage.day > 0.05 && !stage.explore);
 	const pinPlaces = new Set(properties.map((p) => p.place));
@@ -308,8 +308,8 @@
 	<b>{tapeValue}</b> до моря
 </div>
 
-<p class="ticker" class:off={page.url.pathname !== '/'} aria-hidden="true">
-	<span bind:this={coordsEl}>43.20° N · 27.91° E</span> · Варна {clock}
+<p class="ticker" class:off={page.url.pathname !== '/' || stage.sheet} aria-hidden="true">
+	<span bind:this={coordsEl}>43.20° N · 27.91° E</span> · Болгария {clock}
 </p>
 
 {#if showPins && stage.webgl}
@@ -902,7 +902,7 @@
 			font-size: 0;
 			gap: 0;
 			top: 19px;
-			left: 150px;
+			left: 162px;
 			translate: none;
 			width: 32px;
 			height: 32px;

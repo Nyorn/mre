@@ -2,15 +2,18 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import Stage from '#lib/stage/Stage.svelte';
+	import Logo from '#lib/Logo.svelte';
+	import { stage } from '#lib/stage/state.svelte.js';
 
 	let { data, children } = $props();
 	let y = $state(0);
 	const nav = [
 		{ href: '/', label: 'Объекты' },
+		{ href: '/#uslugi', label: 'Услуги' },
 		{ href: '/kak-kupit', label: 'Как купить' },
 		{ href: '/kontakty', label: 'Связаться' }
 	];
-	const isActive = (href) => (href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/objects') : page.url.pathname.startsWith(href));
+	const isActive = (href) => (href.startsWith('/#') ? false : href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/objects') : page.url.pathname.startsWith(href));
 </script>
 
 <svelte:head>
@@ -23,8 +26,8 @@
 
 <Stage properties={data.properties} />
 
-<header class:solid={y > 40 && page.url.pathname !== '/'}>
-	<a class="mark" href="/" aria-label="Sea Estate, на главную"><i></i>Sea Estate</a>
+<header class:solid={(y > 40 && page.url.pathname !== '/') || stage.sheet}>
+	<a class="mark" href="/" aria-label="Sea Estate, на главную"><Logo /></a>
 	<nav aria-label="Основное">
 		<ul>
 			{#each nav as item}
@@ -76,19 +79,9 @@
 		pointer-events: auto;
 	}
 	.mark {
-		font-weight: 600;
-		letter-spacing: -0.01em;
-		font-size: 17px;
 		text-decoration: none;
 		display: flex;
-		gap: 10px;
-		align-items: center;
-	}
-	.mark i {
-		width: 22px;
-		height: 1.5px;
-		background: var(--accent);
-		box-shadow: 0 0 10px var(--accent);
+		margin-top: -5px;
 	}
 	ul {
 		list-style: none;
@@ -137,7 +130,8 @@
 			gap: 16px;
 			font-size: 13px;
 		}
-		nav li:first-child {
+		nav li:first-child,
+		nav li:nth-child(2) {
 			display: none;
 		}
 	}

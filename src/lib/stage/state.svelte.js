@@ -11,7 +11,9 @@ export const stage = $state({
 	/** 0..1 home scroll story: dawn → day → sunset → night */
 	day: 0,
 	/** 0..1 how much a story interlude covers the screen (map labels step back) */
-	inter: 0
+	inter: 0,
+	/** home page scrolled past the story into the info sheet: map UI steps away */
+	sheet: false
 });
 
 /** Imperative handle to the scene API (set by <Stage>). */
