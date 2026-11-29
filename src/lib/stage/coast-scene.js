@@ -451,9 +451,13 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
           { vec2 P=vW.xz;
             mat2 r1=mat2(.8,.6,-.6,.8), r2=mat2(.28,-.96,.96,.28);
             const float SM=3.;
-            vec4 tA=hexWN(r1*P/.38 + vec2(.021,.013)*uTime, 3.1);
-            vec4 tB=hexWN(r2*P/1.35 + vec2(-.009,.012)*uTime, 1.7);
-            vec4 tC=hexWN(P/.11 + vec2(.04,-.03)*uTime, 5.3);
+            // layers travel toward the shore at different speeds and cross each other, so the pattern keeps
+            // re-forming like a real chop instead of one picture sliding (speeds exaggerated for map scale)
+            vec4 tA=hexWN(r1*P/.38 + vec2(.16,.05)*uTime, 3.1);
+            vec4 tA2=hexWN(r1*P/.31 + vec2(-.04,.13)*uTime, 8.2);
+            vec4 tB=hexWN(r2*P/1.35 + vec2(-.07,.06)*uTime, 1.7);
+            vec4 tC=hexWN(P/.11 + vec2(.32,-.22)*uTime, 5.3);
+            tA=vec4((tA.rg+tA2.rg)*.7071, (tA.b+tA2.b)*.5, 1.);
             vec2 mA=tA.rg*SM, mB=tB.rg*SM, mC=tC.rg*SM;
             float vA=max(tA.b*SM*SM*2.-dot(mA,mA),0.), vB=max(tB.b*SM*SM*2.-dot(mB,mB),0.), vC=max(tC.b*SM*SM*2.-dot(mC,mC),0.);
             // the sea is never uniform: wind gusts roughen drifting patches, calm slicks streak along the wind
