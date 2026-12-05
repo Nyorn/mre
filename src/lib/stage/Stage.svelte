@@ -65,6 +65,7 @@
 	}
 
 	let lastPlaced = [];
+	let ctxEl;
 	let n = 0;
 	function onFrame(frame) {
 		if (import.meta.env.DEV) window.__frame = frame;
@@ -96,6 +97,31 @@
 		if (tapeEl) {
 			tapeEl.style.transform = `translate(${frame.tape.x}px, ${frame.tape.y}px)`;
 			tapeEl.style.opacity = frame.tape.vis ? '1' : '0';
+		}
+		if (ctxEl) {
+			const L = stage.phase === 'object' ? frame.ctx : [];
+			if (ctxEl.children.length !== L.length) {
+				ctxEl.replaceChildren(
+					...L.map((l) => {
+						const d = document.createElement('div');
+						d.className = 'cl ' + l.kind;
+						const b = document.createElement('b');
+						b.textContent = l.text;
+						d.append(b);
+						if (l.sub) {
+							const s = document.createElement('span');
+							s.textContent = l.sub;
+							d.append(s);
+						}
+						return d;
+					})
+				);
+			}
+			L.forEach((l, i) => {
+				const el = ctxEl.children[i];
+				el.style.transform = `translate(${l.x}px, ${l.y}px)`;
+				el.style.opacity = l.vis ? '' : '0';
+			});
 		}
 		if (horizonEl) horizonEl.style.top = `${frame.horizonY}px`;
 		if (coordsEl && n++ % 6 === 0) {
@@ -303,6 +329,8 @@
 		</a>
 	{/each}
 </nav>
+
+<div class="ctx" class:on={stage.phase === 'object' && stage.dim < 0.3} bind:this={ctxEl} aria-hidden="true"></div>
 
 <div class="tape" class:on={stage.phase === 'object' && current} bind:this={tapeEl} aria-hidden="true">
 	<b>{tapeValue}</b> до моря
@@ -668,6 +696,83 @@
 		.towns.story,
 		.pins.story {
 			mask-image: linear-gradient(#000 40%, transparent 54%);
+		}
+	}
+	.ctx {
+		position: fixed;
+		inset: 0;
+		z-index: 3;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.8s var(--ease);
+	}
+	.ctx.on {
+		opacity: 1;
+		transition-delay: 1.4s;
+	}
+	.ctx :global(.cl) {
+		position: absolute;
+		left: 0;
+		top: 0;
+		display: grid;
+		gap: 1px;
+		padding-left: 12px;
+		translate: -6px -50%;
+		font-size: 12px;
+		white-space: nowrap;
+		color: var(--ink);
+		text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+		transition: opacity 0.4s;
+	}
+	.ctx :global(.cl)::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 50%;
+		width: 6px;
+		height: 6px;
+		margin-top: -3px;
+		border-radius: 50%;
+		background: var(--ink);
+		box-shadow: 0 0 10px rgba(255, 210, 150, 0.8);
+	}
+	.ctx :global(.cl span) {
+		font-size: 11px;
+		color: var(--muted);
+	}
+	.ctx :global(.cl.beach) {
+		font-size: 14px;
+	}
+	.ctx :global(.cl.beach b) {
+		color: #ffd29a;
+		font-weight: 500;
+	}
+	.ctx :global(.cl.beach::before) {
+		background: #ffd29a;
+		width: 8px;
+		height: 8px;
+		margin-top: -4px;
+	}
+	.ctx :global(.cl.complex) {
+		translate: -50% -100%;
+		padding: 0 0 14px;
+		justify-items: center;
+		font-size: 13px;
+		letter-spacing: 0.04em;
+	}
+	.ctx :global(.cl.complex::before) {
+		left: 50%;
+		top: auto;
+		bottom: 0;
+		width: 1px;
+		height: 12px;
+		margin: 0;
+		border-radius: 0;
+		background: rgba(255, 220, 170, 0.7);
+	}
+	@media (max-width: 760px) {
+		.ctx :global(.cl.poi) {
+			display: none;
 		}
 	}
 	.curtain.off {

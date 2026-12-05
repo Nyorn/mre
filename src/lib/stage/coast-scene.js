@@ -186,6 +186,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		uCloudAmt: { value: 0.72 },
 		uFogScale: { value: mobile ? 0.6 : 1 },
 		uRibbon: { value: reduce ? 1 : 0 },
+		uOutl: { value: 1 },
 		uFocus: { value: new THREE.Vector3() },
 		uFocusAmt: { value: 0 },
 		uDio: { value: reduce ? 1 : 0 },
@@ -798,11 +799,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
           void main(){ vS=side; vD=dist; vec4 w=modelMatrix*vec4(position,1.);
             float d=length(w.xyz-cameraPosition); vCam=d; w.xz+=nrm*side*clamp(d*.0026,.015,.6); w.y+=d*.002;
             gl_Position=projectionMatrix*viewMatrix*w; }`,
-				fragmentShader: `uniform float uTime,uSunElev,uRibbon; varying float vS,vD,vCam;
+				fragmentShader: `uniform float uTime,uSunElev,uRibbon,uOutl; varying float vS,vD,vCam;
           void main(){ float core=exp(-vS*vS*6.);
             float dash=smoothstep(.15,.3,fract(vD*.9-uTime*.15))*(1.-smoothstep(.75,.9,fract(vD*.9-uTime*.15)));
             float ng=1.-smoothstep(-.02,.2,uSunElev);
-            vec3 c=mix(vec3(1.,.93,.8),vec3(1.,.72,.42),ng)*core*(.25+.75*dash)*(.28+.85*ng)*uRibbon;
+            vec3 c=mix(vec3(1.,.93,.8),vec3(1.,.72,.42),ng)*core*(.25+.75*dash)*(.28+.85*ng)*uRibbon*uOutl;
             gl_FragColor=vec4(c,1.); }`
 			})
 		);
@@ -1213,10 +1214,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 
 	// ---------- architectural-model layer: OSM buildings as white blocks, trees as felt balls ----------
 	const NEAR0 = mobile ? 14 : 24, NEAR1 = mobile ? 30 : 60; // grow in as the camera comes close
-	const modelMat = (kind) =>
+	const modelMat = (kind, extra = {}) =>
 		new THREE.ShaderMaterial({
-			uniforms: { ...U, uNear: { value: new THREE.Vector2(NEAR0, NEAR1) } },
-			defines: { [kind]: 1 },
+			uniforms: { ...U, uNear: { value: new THREE.Vector2(NEAR0, NEAR1) }, uHi: { value: 0 } },
+			defines: { [kind]: 1, ...extra },
 			vertexShader: `uniform vec2 uNear; varying vec3 vW, vN, vC; varying float vY, vH;
         void main(){
           vec3 ctr=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
@@ -1238,7 +1239,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
           gl_Position=projectionMatrix*viewMatrix*w; }`,
 			fragmentShader:
 				COMMON +
-				`varying vec3 vW, vN, vC; varying float vY, vH;
+				`varying vec3 vW, vN, vC; varying float vY, vH; uniform float uHi;
         void main(){
           vec3 n=normalize(vN); float day=smoothstep(-.10,.25,uSunElev); float ng=1.-smoothstep(-.07,.03,uSunElev);
           float lit=max(dot(n,uSun),0.)*cloudShadow(vW);
@@ -1258,6 +1259,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
             float lights=mix(win*on, .28*wall, smoothstep(.25,.9,fw));
             c+=vec3(1.,.72,.4)*(lights*1.8+step(.5,n.y)*.10)*ng;
             c=mix(c,c*.6+vec3(.02,.025,.04),ng*.3);
+            #ifdef HILITE
+              // the object's complex: warm limestone tone, glowing roof edges, lit windows at dusk
+              float rim=step(.5,n.y)*0.+smoothstep(.82,1.,vY)*step(.5,1.-abs(n.y));
+              c=mix(c,c*vec3(1.25,1.08,.86)+vec3(.12,.08,.04),uHi);
+              c+=vec3(1.,.74,.42)*(rim*1.4+win*on*.9*(1.-day*.6)+.06)*uHi;
+            #endif
           #else
             vec3 base=vC*(.75+.25*n.y);
             vec3 c=base*(ambColor(n.y)*1.5+sunColor()*lit*.95);
@@ -1286,6 +1293,29 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				}
 				mesh.frustumCulled = false;
 				scene.add(mesh);
+				// copy the blocks standing on each object's complex grounds into a highlight layer
+				for (const m of marks) {
+					if (!m.ctx?.poly) continue;
+					const ids = [];
+					for (let i = 0; i < n; i++) {
+						mesh.getMatrixAt(i, m4);
+						ps.setFromMatrixPosition(m4);
+						if (Math.abs(ps.x - m.pos.x) < 1 && Math.abs(ps.z - m.pos.z) < 1 && inPoly(ps.x, ps.z, m.ctx.poly)) ids.push(i);
+					}
+					if (!ids.length) continue;
+					const hl = new THREE.InstancedMesh(box, modelMat('BLDG', { HILITE: 1 }), ids.length);
+					ids.forEach((id, k) => {
+						mesh.getMatrixAt(id, m4);
+						m4.decompose(ps, q, sc);
+						sc.x *= 1.04; sc.z *= 1.04; sc.y *= 1.02;
+						hl.setMatrixAt(k, m4.compose(ps, q, sc));
+					});
+					hl.frustumCulled = false;
+					hl.material.uniforms.uHi.value = current === m ? 1 : 0;
+					scene.add(hl);
+					m.ctx.hl = hl;
+					m.ctx.nBldg = ids.length;
+				}
 			})
 			.catch(() => {});
 	}
@@ -1456,6 +1486,124 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		return { slug: p.slug, p, pos, coast, toSea, beam, ring, sparks };
 	});
 
+
+	// ---------- object surroundings: complex grounds, its buildings, the real walk to the beach, places ----------
+	const wpt = (lat, lon, lift = 0) => {
+		const [u, v] = proj.uv(lat, lon);
+		return new THREE.Vector3((u - 0.5) * KW, heightLin(u, v) + lift, (v - 0.5) * KH);
+	};
+	const glowLineMat = () =>
+		new THREE.ShaderMaterial({
+			uniforms: { ...U, uShow: { value: 0 }, uDraw: { value: 0 }, uLen: { value: 1 }, uFlow: { value: 0 } },
+			transparent: true,
+			depthWrite: false,
+			depthTest: false,
+			side: THREE.DoubleSide,
+			blending: THREE.AdditiveBlending,
+			vertexShader: `attribute float along; varying float vS; varying vec2 vUv;
+        void main(){ vS=along; vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+			fragmentShader: `uniform float uShow, uDraw, uLen, uTime, uFlow; varying float vS; varying vec2 vUv;
+        void main(){ if(vS>uDraw*uLen) discard;
+          float edge=exp(-pow((vUv.y-.5)/.22,2.));                     // soft core across the ribbon
+          float flow=uFlow>0.?.5+.7*step(.45,fract(vS/.03-uTime*1.1)):1.;   // walking dashes toward the sea
+          float head=exp(-pow((uDraw*uLen-vS)/.02,2.))*1.6*step(uDraw,.999);
+          gl_FragColor=vec4(vec3(1.,.8,.5)*edge*(flow+head)*uShow,1.); }`
+		});
+	// flat ribbon along a polyline, width in world units, with an "along" distance attribute
+	function ribbon(P, width, closed = false) {
+		const pts = closed ? [...P, P[0]] : P;
+		const pos = [], uv = [], al = [], idx = [];
+		let s = 0;
+		for (let i = 0; i < pts.length; i++) {
+			if (i) s += pts[i].distanceTo(pts[i - 1]);
+			const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+			const nx = -(b.z - a.z), nz = b.x - a.x, nl = Math.hypot(nx, nz) || 1;
+			const o = new THREE.Vector3((nx / nl) * width * 0.5, 0, (nz / nl) * width * 0.5);
+			const p = pts[i];
+			pos.push(p.x + o.x, p.y, p.z + o.z, p.x - o.x, p.y, p.z - o.z);
+			uv.push(0, 0, 0, 1);
+			al.push(s, s);
+			if (i) idx.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i - 1, 2 * i + 1, 2 * i);
+		}
+		const g = new THREE.BufferGeometry();
+		g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+		g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+		g.setAttribute('along', new THREE.Float32BufferAttribute(al, 1));
+		g.setIndex(idx);
+		const mesh = new THREE.Mesh(g, glowLineMat());
+		mesh.material.uniforms.uLen.value = s;
+		mesh.renderOrder = 9;
+		mesh.frustumCulled = false;
+		return mesh;
+	}
+	const inPoly = (x, z, poly) => {
+		let c = false;
+		for (let i = 0, j = poly.length - 1; i < poly.length; j = i++)
+			if (poly[i].z > z !== poly[j].z > z && x < ((poly[j].x - poly[i].x) * (z - poly[i].z)) / (poly[j].z - poly[i].z) + poly[i].x) c = !c;
+		return c;
+	};
+	for (const m of marks) {
+		const c = m.p.ctx;
+		if (!c) continue;
+		const grp = new THREE.Group();
+		scene.add(grp);
+		m.ctx = { grp, labels: [] };
+		if (c.complex?.outline?.length > 3) {
+			const P = c.complex.outline.map(([la, lo]) => wpt(la, lo, 0.012));
+			const out = ribbon(P, 0.01, true);
+			grp.add(out);
+			m.ctx.outline = out;
+			m.ctx.poly = P;
+			m.ctx.labels.push({ kind: 'complex', text: c.complex.name, pos: P.reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(P.length).add(new THREE.Vector3(0, 0.12, 0)) });
+		}
+		if (c.beach?.path?.length > 1) {
+			const P = c.beach.path.map(([la, lo]) => wpt(la, lo, 0.015));
+			const walk = ribbon(P, 0.016);
+			walk.material.uniforms.uFlow.value = 1;
+			grp.add(walk);
+			m.ctx.walk = walk;
+			m.ctx.labels.push({ kind: 'beach', text: `Пляж · ${c.beach.min} мин пешком`, sub: `${c.beach.straight} м по прямой`, pos: wpt(c.beach.at[0], c.beach.at[1], 0.05) });
+		}
+		for (const q of c.pois || []) {
+			if (q.kind === 'Ресторан') continue; // the resort has its own; OSM doesn't map them
+			m.ctx.labels.push({ kind: 'poi', text: q.kind, sub: q.walk < 1000 ? `${Math.round(q.walk / 10) * 10} м · ${q.min} мин` : `${(q.walk / 1000).toFixed(1)} км · ${q.min} мин`, pos: wpt(q.at[0], q.at[1], 0.03) });
+		}
+		if (c.centre) m.ctx.labels.push({ kind: 'poi', text: 'Центр Обзора', sub: `${(c.centre.walk / 1000).toFixed(1)} км · ${c.centre.min} мин`, pos: wpt(c.centre.at[0], c.centre.at[1], 0.03) });
+		// sunrise direction from the complex out over the sea (June → December fan), drawn on the water
+		if (c.sun?.length) {
+			const fan = new THREE.Group();
+			const base = m.pos.clone().setY(0.02);
+			for (const s of [c.sun[5], c.sun[2], c.sun[11]]) {
+				const a = THREE.MathUtils.degToRad(s.az);
+				const d = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)); // azimuth from north, clockwise; -z is north
+				const r = ribbon([base.clone().addScaledVector(d, 0.35), base.clone().addScaledVector(d, 3.2)], 0.012);
+				r.material.uniforms.uFlow.value = 0;
+				r.userData.az = s.az;
+				fan.add(r);
+			}
+			grp.add(fan);
+			m.ctx.fan = fan;
+		}
+		grp.traverse((o) => o.material?.uniforms && (o.material.uniforms.uShow.value = 0));
+	}
+	function ctxShow(m, on) {
+		if (!m?.ctx) return;
+		const k = on ? 1 : 0;
+		m.ctx.grp.traverse((o) => {
+			const un = o.material?.uniforms;
+			if (!un) return;
+			gsap.to(un.uShow, { value: k * (o.parent === m.ctx.fan ? 0.55 : 1), duration: on ? 1.2 : 0.4 });
+			if (on) {
+				un.uDraw.value = 0;
+				gsap.to(un.uDraw, { value: 1, duration: o === m.ctx.walk ? 2.6 : 1.6, delay: o === m.ctx.walk ? 0.7 : 0, ease: 'power2.inOut' });
+			}
+		});
+		if (m.ctx.hl) gsap.to(m.ctx.hl.material.uniforms.uHi, { value: k, duration: on ? 1.4 : 0.4 });
+		// up close the town contours read as stray lines; the object's own story takes over
+		gsap.to(U.uOutl, { value: on ? 0.1 : 1, duration: 1 });
+		m.beam.visible = !on;
+	}
+
 	const tapeGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
 	const tape = new THREE.Line(tapeGeo, new THREE.LineDashedMaterial({ color: 0xffc77a, dashSize: 0.03, gapSize: 0.025, transparent: true, opacity: 0, depthTest: false }));
 	tape.renderOrder = 7;
@@ -1469,6 +1617,17 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		intro: { pos: world(42.7, 27.95).setY(2.2), tgt: world(42.98, 27.99).setY(0.8) }
 	};
 	const objectPose = (m) => {
+		if (m.ctx) {
+			const A = THREE.MathUtils.degToRad((m.p.ctx.sun?.[5]?.az ?? 60) + 18);
+			const d = new THREE.Vector3(Math.sin(A), 0, -Math.cos(A)); // toward the June sunrise
+			const left = new THREE.Vector3(d.z, 0, -d.x);
+			const D = mobile ? 2.1 : 1.55, H = mobile ? 0.62 : 0.62;
+			return {
+				pos: m.pos.clone().addScaledVector(d, -D).addScaledVector(left, mobile ? 0 : -0.25).setY(m.pos.y + H),
+				tgt: m.pos.clone().addScaledVector(d, mobile ? 0.15 : 0.35).addScaledVector(left, mobile ? 0 : 0.42).setY(m.pos.y - (mobile ? 0.36 : 0.05)),
+				via: m.pos.clone().addScaledVector(d, 6).add(new THREE.Vector3(0, 7, 0))
+			};
+		}
 		const side = new THREE.Vector3(-m.toSea.z, 0, m.toSea.x);
 		return {
 			pos: m.pos.clone().addScaledVector(m.toSea, mobile ? 11 : 7.5).addScaledVector(side, mobile ? 2 : 3.2).add(new THREE.Vector3(0, mobile ? 7.5 : 4.6, 0)),
@@ -1511,6 +1670,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			});
 		});
 	}
+	let sunAzRest = SUN_AZ0;
+	// real-world azimuth (deg from north, clockwise) -> scene sun azimuth (x east, z south)
+	const azFromNorth = (deg) => {
+		const a = THREE.MathUtils.degToRad(deg);
+		return Math.atan2(-Math.cos(a), Math.sin(a));
+	};
 	const sunTo = (v, dur) => gsap.to(U.uSunElev, { value: v, duration: reduce ? 0 : dur, ease: 'sine.inOut', onUpdate: setSun });
 
 	function hideTape() {
@@ -1725,7 +1890,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		setDay(p) {
 			dayP = Math.min(1, Math.max(0, p));
 		},
-		_dbg: import.meta.env.DEV ? { camera, target, ctrl, cur, POSES, ctrlFrom, U, renderer, get outl() { return outlMesh; } } : null,
+		_dbg: import.meta.env.DEV ? { camera, target, ctrl, cur, POSES, ctrlFrom, U, renderer, marks, THREE, get outl() { return outlMesh; } } : null,
 		phase: () => phase,
 		/** Dawn intro. Resolves when the overview is reached. */
 		async intro({ skip = false } = {}) {
@@ -1759,6 +1924,8 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			hideTape();
 			gsap.to(U.uFocusAmt, { value: 0, duration: 1.6 });
 			gsap.to(U.uRibbon, { value: 1, duration: 0.8 });
+			ctxShow(current, false);
+			sunAzRest = SUN_AZ0;
 			const via = current ? current.coast.clone().addScaledVector(current.toSea, 18).add(new THREE.Vector3(0, 14, 0)) : undefined;
 			current = null;
 			setPhase('flying');
@@ -1770,21 +1937,40 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const m = marks.find((x) => x.slug === slug);
 			if (!m) return;
 			hideTape();
+			if (current && current !== m) ctxShow(current, false);
 			current = m;
 			setPhase('flying');
 			U.uFocus.value.copy(m.pos);
 			gsap.to(U.uFocusAmt, { value: 1, duration: 2.6, ease: 'power2.inOut' });
 			gsap.to(U.uRibbon, { value: 1, duration: 0.8 });
+			if (m.ctx) sunAzRest = azFromNorth(m.p.ctx.sun[new Date().getMonth()].az);
 			sunTo(m.p.mood, instant ? 0 : 3.2);
 			const op = objectPose(m);
 			await camTo(op, instant ? 0 : 3.4, op.via);
 			if (current !== m) return;
-			tapeGeo.setFromPoints([m.pos.clone().add(new THREE.Vector3(0, 0.06, 0)), m.coast.clone().add(new THREE.Vector3(0, 0.06, 0))]);
-			tape.computeLineDistances();
-			gsap.to(tape.material, { opacity: 1, duration: 0.6 });
+			if (m.ctx) ctxShow(m, true);
+			else {
+				tapeGeo.setFromPoints([m.pos.clone().add(new THREE.Vector3(0, 0.06, 0)), m.coast.clone().add(new THREE.Vector3(0, 0.06, 0))]);
+				tape.computeLineDistances();
+				gsap.to(tape.material, { opacity: 1, duration: 0.6 });
+			}
 			setPhase('object');
 		},
 		setPointer(x, y) { pointer.x = x; pointer.y = y; },
+		/** object page: show the sun at a real azimuth; play=true runs a sunrise from below the sea horizon */
+		objectSun(azDeg, { play = false } = {}) {
+			if (!current?.ctx) return;
+			sunAzRest = azFromNorth(azDeg);
+			gsap.to(U.uSunAz, { value: sunAzRest, duration: reduce ? 0 : 1.2, ease: 'sine.inOut', onUpdate: setSun });
+			if (current.ctx.fan)
+				current.ctx.fan.children.forEach((r) => gsap.to(r.material.uniforms.uShow, { value: Math.abs(r.userData.az - azDeg) < 8 ? 0.9 : 0.3, duration: 0.6 }));
+			if (play && !reduce) {
+				gsap.killTweensOf(U.uSunElev);
+				U.uSunElev.value = -0.1;
+				setSun();
+				return new Promise((res) => gsap.to(U.uSunElev, { value: 0.12, duration: 7, ease: 'sine.inOut', onUpdate: setSun, onComplete: res }));
+			}
+		},
 		orbit(dAz, dPol) {
 			if (phase !== 'over') return;
 			ctrl.az += dAz;
@@ -1911,7 +2097,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	let usePost = true;
 	const look = new THREE.Vector3(), ndc = new THREE.Vector3(), fwd = new THREE.Vector3();
 	let paused = false, last = 0;
-	const frame = { view: { az: 0, pol: 0 }, towns: landmarks.map((l) => ({ name: l.name, tier: l.tier, x: 0, y: 0, d: 0, vis: false })), pins: marks.map((m) => ({ slug: m.slug, x: 0, y: 0, vis: false })), tape: { x: 0, y: 0, vis: false }, horizonY: 0, latlon: [0, 0] };
+	const frame = { view: { az: 0, pol: 0 }, towns: landmarks.map((l) => ({ name: l.name, tier: l.tier, x: 0, y: 0, d: 0, vis: false })), pins: marks.map((m) => ({ slug: m.slug, x: 0, y: 0, vis: false })), tape: { x: 0, y: 0, vis: false }, ctx: [], horizonY: 0, latlon: [0, 0] };
 	function tick(time) {
 		const dt = Math.min(0.1, time - last);
 		last = time;
@@ -1931,8 +2117,8 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			U.uSunElev.value += (e - U.uSunElev.value) * k;
 			U.uSunAz.value += (a - U.uSunAz.value) * k;
 			setSun();
-		} else if (phase !== 'over' && U.uSunAz.value !== SUN_AZ0 && !gsap.isTweening(U.uSunAz)) {
-			gsap.to(U.uSunAz, { value: SUN_AZ0, duration: reduce ? 0 : 1.6, onUpdate: setSun });
+		} else if (phase !== 'over' && Math.abs(U.uSunAz.value - sunAzRest) > 1e-4 && !gsap.isTweening(U.uSunAz)) {
+			gsap.to(U.uSunAz, { value: sunAzRest, duration: reduce ? 0 : 1.6, onUpdate: setSun });
 		}
 		{
 			// keep the moon ahead of the viewer so its path always lies on the water in frame
@@ -1990,7 +2176,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			m.beam.scale.set(cd * 0.0016, 1, cd * 0.0016);
 			const hi = current === m ? 1 : 0;
 			m.ring.material.uniforms.uHi.value += (hi - m.ring.material.uniforms.uHi.value) * 0.05;
-			m.ring.scale.setScalar(Math.max(0.28, cd * 0.022));
+			m.ring.scale.setScalar(Math.max(0.28, cd * 0.022) * (m.ctx && current === m ? 0.35 : 1));
 			const su = m.sparks.material.uniforms;
 			su.uHi.value = m.ring.material.uniforms.uHi.value;
 			su.uH.value = cd * 0.06;
@@ -2010,7 +2196,14 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			f.vis = ndc.z < 1 && Math.abs(ndc.x) < 0.95 && Math.abs(ndc.y) < 0.95;
 			f.d = camera.position.distanceTo(landmarks[i].pos);
 		}
-		if (current && phase === 'object') {
+		frame.ctx.length = 0;
+		if (current?.ctx && phase === 'object') {
+			for (const l of current.ctx.labels) {
+				ndc.copy(l.pos).project(camera);
+				frame.ctx.push({ kind: l.kind, text: l.text, sub: l.sub, x: (ndc.x * 0.5 + 0.5) * W, y: (-ndc.y * 0.5 + 0.5) * H, vis: ndc.z < 1 && Math.abs(ndc.x) < 0.92 && Math.abs(ndc.y) < 0.9 });
+			}
+		}
+		if (current && !current.ctx && phase === 'object') {
 			ndc.copy(current.pos).lerp(current.coast, 0.5).add(new THREE.Vector3(0, 0.35, 0)).project(camera);
 			frame.tape.x = (ndc.x * 0.5 + 0.5) * W;
 			frame.tape.y = (-ndc.y * 0.5 + 0.5) * H;

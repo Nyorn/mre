@@ -10,7 +10,7 @@
 	const price = $derived(p.price ? eur(p.price) : 'по запросу');
 	const facts = $derived(
 		[
-			['До моря', formatDistance(p.sea.meters)],
+			['До моря', formatDistance(p.sea.meters), p.ctx?.beach ? `пляж — ${p.ctx.beach.min} мин пешком по улицам` : null],
 			['Цена', price, p.price && p.area ? `${eur(Math.round(p.price / p.area))} за м²` : null],
 			['Площадь', p.area ? `${p.area} м²` : null],
 			['Комнат', p.rooms ? `${p.rooms} · ${p.rooms - 1} спальни` : null],
@@ -33,6 +33,20 @@
 		if (e.key === 'ArrowLeft') step(-1);
 	}
 	let sx = 0;
+	// sunrise from the terrace: real times/azimuths for this spot, month by month
+	const sun = $derived(p.ctx?.sun ?? []);
+	let month = $state(new Date().getMonth());
+	let playing = $state(false);
+	const compass = (az) => ['С', 'СВ', 'В', 'ЮВ', 'Ю'][Math.round(az / 45)] ?? '';
+	$effect(() => {
+		if (arrived && sun.length && !playing) sceneRef.api?.objectSun(sun[month].az);
+	});
+	async function playSunrise() {
+		if (playing) return;
+		playing = true;
+		await sceneRef.api?.objectSun(sun[month].az, { play: true });
+		playing = false;
+	}
 	const jsonLd = $derived(
 		JSON.stringify({
 			'@context': 'https://schema.org',
@@ -84,6 +98,19 @@
 			<p class="line">{p.line}</p>
 			{#if p.price}<p class="price">{price}{#if p.area}<span> · {p.area} м²</span>{/if}</p>{/if}
 		</div>
+		{#if sun.length}
+			<div class="sunrise" aria-label="Рассвет с террасы">
+				<p class="sr-h">Рассвет из моря · <b>{sun[month].time}</b> <span>{sun[month].m}, азимут {Math.round(sun[month].az)}° {compass(sun[month].az)}</span></p>
+				<div class="months" role="radiogroup" aria-label="Месяц">
+					{#each sun as s, i}
+						<button role="radio" aria-checked={i === month} class:act={i === month} onclick={() => (month = i)} style:--h="{Math.max(0, (8 * 60 - (+s.time.slice(0, 2) * 60 + +s.time.slice(3))) / 160)}">
+							<i></i><span>{s.m}</span>
+						</button>
+					{/each}
+				</div>
+				<button class="play-sun" onclick={playSunrise} disabled={playing}>{playing ? 'Солнце встаёт…' : '▶ Смотреть рассвет на макете'}</button>
+			</div>
+		{/if}
 		{#if p.media?.view}
 			<figure class="view">
 				<video src={p.media.view.src} poster={p.media.view.poster} autoplay muted loop playsinline preload="metadata"></video>
@@ -153,6 +180,20 @@
 						{#each p.features as h}<li>{h}</li>{/each}
 					</ul>
 				{/if}
+			</section>
+		{/if}
+
+		{#if p.ctx?.pois?.length}
+			<section class="block">
+				<h2>Рядом пешком</h2>
+				<ul class="near walk">
+					{#if p.ctx.beach}<li><span>Пляж</span><em>{p.ctx.beach.min} мин · {p.ctx.beach.walk} м по улицам, {p.ctx.beach.straight} м по прямой</em></li>{/if}
+					{#each p.ctx.pois.filter((q) => q.kind !== 'Ресторан') as q}
+						<li><span>{q.kind}</span><em>{q.min} мин · {q.walk < 1000 ? `${Math.round(q.walk / 10) * 10} м` : `${(q.walk / 1000).toFixed(1)} км`}</em></li>
+					{/each}
+					{#if p.ctx.centre}<li><span>{p.ctx.centre.name}</span><em>{p.ctx.centre.min} мин · {(p.ctx.centre.walk / 1000).toFixed(1)} км</em></li>{/if}
+				</ul>
+				<p class="fine">Пешие маршруты по OpenStreetMap. Внутри комплекса свои рестораны и магазины — на карте их нет.</p>
 			</section>
 		{/if}
 
@@ -317,6 +358,89 @@
 	}
 	.price span {
 		color: var(--muted);
+	}
+	.sunrise {
+		margin-top: 22px;
+		display: grid;
+		gap: 10px;
+		justify-items: start;
+		opacity: 0;
+		transition: opacity 0.9s 0.6s var(--ease);
+	}
+	.first.on .sunrise {
+		opacity: 1;
+	}
+	.sr-h {
+		font-size: 14px;
+		color: var(--muted);
+	}
+	.sr-h b {
+		font-weight: 400;
+		font-size: 20px;
+		color: #ffd29a;
+		font-variant-numeric: tabular-nums;
+	}
+	.sr-h span {
+		font-size: 12px;
+	}
+	.months {
+		display: flex;
+		gap: 3px;
+		align-items: flex-end;
+	}
+	.months button {
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		width: 30px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: 10px;
+		cursor: pointer;
+	}
+	.months i {
+		width: 4px;
+		height: calc(8px + var(--h) * 26px);
+		border-radius: 2px;
+		background: rgba(255, 210, 154, 0.35);
+		transition: background 0.3s;
+	}
+	.months button.act {
+		color: var(--ink);
+	}
+	.months button.act i,
+	.months button:hover i {
+		background: #ffd29a;
+		box-shadow: 0 0 10px rgba(255, 190, 120, 0.7);
+	}
+	.play-sun {
+		pointer-events: auto;
+		padding: 9px 14px;
+		border: 1px solid rgba(255, 210, 154, 0.5);
+		background: rgba(3, 9, 13, 0.45);
+		backdrop-filter: blur(6px);
+		color: var(--ink);
+		font: inherit;
+		font-size: 13px;
+		cursor: pointer;
+	}
+	.play-sun:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+	.near.walk li {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+	}
+	.near.walk em {
+		font-style: normal;
+		color: var(--muted);
+		font-size: 14px;
+		text-align: right;
 	}
 	.view {
 		position: absolute;
@@ -506,10 +630,14 @@
 		.block {
 			grid-template-columns: 1fr;
 		}
+		.months button {
+			width: 24px;
+		}
+		.sunrise {
+			margin-top: 14px;
+		}
 		.view {
-			width: 112px;
-			bottom: auto;
-			top: 120px;
+			display: none; /* the clip is in the tour below; on phones the map needs this space */
 		}
 		.view figcaption {
 			font-size: 10px;
