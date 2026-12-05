@@ -6,26 +6,48 @@
 	let { data } = $props();
 	const p = $derived(data.property);
 	const arrived = $derived(stage.phase === 'object' || !stage.webgl);
-	const price = $derived(p.price ? `${p.price.toLocaleString('ru-RU')} €` : 'по запросу');
-	const facts = $derived([
-		['До моря', formatDistance(p.sea.meters)],
-		['Тип', p.type],
-		['Площадь', p.area ? `${p.area} м²` : '—'],
-		['Цена', price],
-		['Этаж', p.floor ?? '—'],
-		['До аэропорта', `${formatDistance(p.airport.meters)}, ${p.airport.name}`]
-	]);
+	const eur = (n) => `${n.toLocaleString('ru-RU')} €`;
+	const price = $derived(p.price ? eur(p.price) : 'по запросу');
+	const facts = $derived(
+		[
+			['До моря', formatDistance(p.sea.meters)],
+			['Цена', price, p.price && p.area ? `${eur(Math.round(p.price / p.area))} за м²` : null],
+			['Площадь', p.area ? `${p.area} м²` : null],
+			['Комнат', p.rooms ? `${p.rooms} · ${p.rooms - 1} спальни` : null],
+			['Этаж', p.floor],
+			['Дом сдан', p.year ? `${p.year}` : null],
+			['Поддержка', p.fee ? `${eur(p.fee)} в год` : null],
+			['До аэропорта', `${formatDistance(p.airport.meters)}, ${p.airport.name}`]
+		].filter((f) => f[1])
+	);
+	const photos = $derived(p.media?.photos ?? []);
+	let open = $state(-1);
+	let tourOn = $state(false);
+	function step(d) {
+		open = (open + d + photos.length) % photos.length;
+	}
+	function onKey(e) {
+		if (open < 0) return;
+		if (e.key === 'Escape') open = -1;
+		if (e.key === 'ArrowRight') step(1);
+		if (e.key === 'ArrowLeft') step(-1);
+	}
+	let sx = 0;
 	const jsonLd = $derived(
 		JSON.stringify({
 			'@context': 'https://schema.org',
 			'@type': 'RealEstateListing',
 			name: p.title,
+			image: photos.slice(0, 6).map((ph) => `https://sea-estate.com${ph.src}`),
+			...(p.price ? { offers: { '@type': 'Offer', price: p.price, priceCurrency: 'EUR' } } : {}),
 			description: p.description,
 			url: `https://sea-estate.com/objects/${p.slug}`,
 			about: {
 				'@type': 'Accommodation',
 				name: p.title,
 				geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lon },
+				...(p.area ? { floorSize: { '@type': 'QuantitativeValue', value: p.area, unitCode: 'MTK' } } : {}),
+				...(p.rooms ? { numberOfRooms: p.rooms } : {}),
 				address: { '@type': 'PostalAddress', addressLocality: p.place, addressCountry: 'BG' }
 			}
 		})
@@ -43,11 +65,12 @@
 	});
 </script>
 
-<svelte:window bind:scrollY={y} bind:innerHeight={vh} />
+<svelte:window bind:scrollY={y} bind:innerHeight={vh} onkeydown={onKey} />
 
 <svelte:head>
 	<title>{p.title} — {formatDistance(p.sea.meters)} до моря · Sea Estate</title>
-	<meta name="description" content="{p.title}, {p.place}. {p.line} До моря {formatDistance(p.sea.meters)}." />
+	<meta name="description" content="{p.title}, {p.place}. {p.area ? `${p.area} м², ` : ''}{price}. {p.line} До моря {formatDistance(p.sea.meters)}." />
+	{#if photos[0]}<meta property="og:image" content="https://sea-estate.com{photos[0].src}" />{/if}
 	{@html `<script type="application/ld+json">${jsonLd}</script>`}
 </svelte:head>
 
@@ -59,15 +82,22 @@
 			<p class="place">{p.place}</p>
 			<h1>{p.title}</h1>
 			<p class="line">{p.line}</p>
+			{#if p.price}<p class="price">{price}{#if p.area}<span> · {p.area} м²</span>{/if}</p>{/if}
 		</div>
+		{#if p.media?.view}
+			<figure class="view">
+				<video src={p.media.view.src} poster={p.media.view.poster} autoplay muted loop playsinline preload="metadata"></video>
+				<figcaption>Вид с террасы · реальная съёмка</figcaption>
+			</figure>
+		{/if}
 		<a class="scroll" href="#details">Подробнее <span aria-hidden="true">↓</span></a>
 	</section>
 
 	<div class="sheet" id="details">
 		<section class="facts" aria-label="Главное">
 			<dl>
-				{#each facts as [k, v]}
-					<div><dt>{k}</dt><dd>{v}</dd></div>
+				{#each facts as [k, v, sub]}
+					<div><dt>{k}</dt><dd>{v}</dd>{#if sub}<small>{sub}</small>{/if}</div>
 				{/each}
 			</dl>
 			<p class="fine">Расстояния по прямой, посчитаны по береговой линии OpenStreetMap.</p>
@@ -76,17 +106,58 @@
 		<section class="block">
 			<h2>Об объекте</h2>
 			<p class="lead">{p.description}</p>
+			{#if p.layout}
+				<ul class="near">
+					{#each p.layout as h}<li>{h}</li>{/each}
+				</ul>
+			{/if}
 		</section>
 
-		<section class="block">
-			<h2>Съёмка</h2>
-			<div class="media-slot">
-				<p>Здесь будет 3D-скан объекта по реальной съёмке и фотографии.</p>
-			</div>
-		</section>
+		{#if photos.length}
+			<section class="gallery" aria-label="Фотографии">
+				<h2>Фото <span>{photos.length}</span></h2>
+				<div class="grid">
+					{#each photos as ph, i}
+						<button class:wide={i === 0} onclick={() => (open = i)} aria-label="Открыть фото {i + 1}">
+							<img src={i === 0 ? ph.src : ph.thumb} alt="{p.title}, фото {i + 1}" width={ph.w} height={ph.h} loading={i < 3 ? 'eager' : 'lazy'} decoding="async" />
+						</button>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		{#if p.media?.tour}
+			<section class="block">
+				<h2>Видео-обход</h2>
+				<div class="tour">
+					{#if tourOn}
+						<!-- svelte-ignore a11y_media_has_caption -->
+						<video src={p.media.tour.src} poster={p.media.tour.poster} controls autoplay playsinline></video>
+					{:else}
+						<button class="play" onclick={() => (tourOn = true)} style:background-image="url({p.media.tour.poster})">
+							<span>▶ Смотреть обход квартиры · 2:35</span>
+						</button>
+					{/if}
+				</div>
+			</section>
+		{/if}
+
+		{#if p.complex}
+			<section class="block">
+				<h2>Комплекс</h2>
+				<ul class="chips">
+					{#each p.complex as h}<li>{h}</li>{/each}
+				</ul>
+				{#if p.features}
+					<ul class="chips quiet">
+						{#each p.features as h}<li>{h}</li>{/each}
+					</ul>
+				{/if}
+			</section>
+		{/if}
 
 		<section class="block">
-			<h2>Рядом</h2>
+			<h2>Почему этот</h2>
 			<ul class="near">
 				{#each p.highlights as h}<li>{h}</li>{/each}
 			</ul>
@@ -106,6 +177,27 @@
 		</section>
 	</div>
 </article>
+
+{#if open >= 0}
+	<div
+		class="lightbox"
+		role="dialog"
+		aria-modal="true"
+		aria-label="Фото {open + 1} из {photos.length}"
+		ontouchstart={(e) => (sx = e.touches[0].clientX)}
+		ontouchend={(e) => {
+			const dx = e.changedTouches[0].clientX - sx;
+			if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
+		}}
+	>
+		<button class="bg" aria-label="Закрыть" onclick={() => (open = -1)}></button>
+		<img src={photos[open].src} alt="{p.title}, фото {open + 1}" />
+		<button class="nav prev" aria-label="Предыдущее" onclick={() => step(-1)}>←</button>
+		<button class="nav next" aria-label="Следующее" onclick={() => step(1)}>→</button>
+		<button class="x" aria-label="Закрыть" onclick={() => (open = -1)}>✕</button>
+		<span class="cnt">{open + 1} / {photos.length}</span>
+	</div>
+{/if}
 
 <a class="sticky cta" href="#lead"><span>Узнать цену и условия</span><span class="arr">→</span></a>
 
@@ -219,15 +311,178 @@
 		letter-spacing: -0.01em;
 		text-wrap: pretty;
 	}
-	.media-slot {
-		aspect-ratio: 16 / 9;
-		border: 1px dashed var(--line);
+	.price {
+		font-size: 22px;
+		font-variant-numeric: tabular-nums;
+	}
+	.price span {
+		color: var(--muted);
+	}
+	.view {
+		position: absolute;
+		right: var(--gutter);
+		bottom: 56px;
+		width: min(220px, 26vw);
+		margin: 0;
+		opacity: 0;
+		translate: 0 24px;
+		transition:
+			opacity 0.9s 0.3s var(--ease),
+			translate 1.1s 0.3s var(--ease);
+	}
+	.first.on .view {
+		opacity: 1;
+		translate: 0 0;
+	}
+	.view video {
+		width: 100%;
+		aspect-ratio: 9 / 13;
+		object-fit: cover;
+		display: block;
+		border: 1px solid var(--line);
+		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+	}
+	.view figcaption {
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+	dl small {
+		display: block;
+		margin-top: 2px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.gallery {
+		max-width: 1280px !important;
+	}
+	.gallery h2 span {
+		margin-left: 6px;
+		opacity: 0.6;
+	}
+	.grid {
+		margin-top: 16px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+		grid-auto-flow: dense;
+		gap: 8px;
+	}
+	.grid button {
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+		overflow: hidden;
+		aspect-ratio: 3 / 4;
+	}
+	.grid button.wide {
+		grid-column: span 2;
+		grid-row: span 2;
+	}
+	.grid img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+		transition: scale 0.6s var(--ease);
+	}
+	.grid button:hover img {
+		scale: 1.04;
+	}
+	.tour {
+		max-width: 420px;
+	}
+	.tour video,
+	.play {
+		width: 100%;
+		aspect-ratio: 9 / 16;
+		display: block;
+		background: #000 center / cover;
+		border: 1px solid var(--line);
+	}
+	.play {
+		position: relative;
+		cursor: pointer;
+		color: var(--ink);
+		font: inherit;
+	}
+	.play span {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		translate: -50% -50%;
+		white-space: nowrap;
+		padding: 12px 18px;
+		border: 1px solid var(--accent);
+		background: rgba(3, 9, 13, 0.6);
+		backdrop-filter: blur(6px);
+		font-size: 14px;
+	}
+	.chips {
+		list-style: none;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.chips li {
+		padding: 8px 14px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		font-size: 15px;
+	}
+	.chips.quiet li {
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.lightbox {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
 		display: grid;
 		place-items: center;
-		text-align: center;
-		padding: 24px;
+		background: rgba(2, 6, 9, 0.94);
+	}
+	.lightbox .bg {
+		position: absolute;
+		inset: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-out;
+	}
+	.lightbox img {
+		position: relative;
+		max-width: 92vw;
+		max-height: 88vh;
+		object-fit: contain;
+		pointer-events: none;
+	}
+	.lightbox .nav,
+	.lightbox .x {
+		position: absolute;
+		width: 48px;
+		height: 48px;
+		border-radius: 50%;
+		border: 1px solid var(--line);
+		background: rgba(3, 9, 13, 0.6);
+		color: var(--ink);
+		font-size: 18px;
+		cursor: pointer;
+	}
+	.lightbox .prev {
+		left: var(--gutter);
+	}
+	.lightbox .next {
+		right: var(--gutter);
+	}
+	.lightbox .x {
+		top: 20px;
+		right: var(--gutter);
+	}
+	.lightbox .cnt {
+		position: absolute;
+		bottom: 22px;
+		font-size: 13px;
 		color: var(--muted);
-		font-size: 14px;
 	}
 	.near {
 		list-style: none;
@@ -250,6 +505,27 @@
 		}
 		.block {
 			grid-template-columns: 1fr;
+		}
+		.view {
+			width: 112px;
+			bottom: auto;
+			top: 120px;
+		}
+		.view figcaption {
+			font-size: 10px;
+		}
+		.grid {
+			grid-template-columns: repeat(2, 1fr);
+			gap: 6px;
+		}
+		.lightbox .nav {
+			bottom: 16px;
+		}
+		.lightbox .prev {
+			left: 16px;
+		}
+		.lightbox .next {
+			right: 16px;
 		}
 		.block > :not(h2) {
 			grid-column: 1;
