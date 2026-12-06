@@ -40,17 +40,29 @@
 	// a story chapter's text is on screen (phones: keep map labels out of the lower half)
 	const storyText = $derived(showPins && stage.day > 0.05 && !stage.explore);
 	const pinPlaces = new Set(properties.map((p) => p.place));
+	// one map label per town; several objects there open as a small list
+	const groups = $derived.by(() => {
+		const g = new Map();
+		properties.forEach((p, i) => {
+			if (!g.has(p.place)) g.set(p.place, { place: p.place, idx: i, items: [] });
+			g.get(p.place).items.push(p);
+		});
+		return [...g.values()];
+	});
+	let openGroup = $state(null);
+	const fmtPrice = (n) => (n ? `${Math.round(n / 1000)} тыс. €` : 'цена по запросу');
 	const showSkip = $derived(stage.phase === 'intro' || stage.phase === 'turn');
 	const slugFromPath = (p) => (p.startsWith('/objects/') ? p.slice(9).replace(/[/]$/, '') : null);
 
 	function layoutPins(frame) {
 		if (!pinsEl) return;
 		const els = pinsEl.children;
-		const order = frame.pins.map((p, i) => i).filter((i) => frame.pins[i].vis).sort((a, b) => frame.pins[b].y - frame.pins[a].y);
+		const order = groups.map((g, i) => i).filter((i) => frame.pins[groups[i].idx]?.vis).sort((a, b) => frame.pins[groups[b].idx].y - frame.pins[groups[a].idx].y);
 		const placed = (lastPlaced = []);
 		for (let i = 0; i < els.length; i++) els[i].style.visibility = 'hidden';
 		for (const i of order) {
-			const f = frame.pins[i], el = els[i];
+			const f = frame.pins[groups[i].idx], el = els[i];
+			if (!el) continue;
 			const w = el.__w || (el.__w = el.querySelector('.label').offsetWidth + 2);
 			const h = 30;
 			let lift = 0;
@@ -322,11 +334,23 @@
 {/if}
 
 <nav class="pins" class:on={showPins} class:story={storyText} style:--inter={stage.inter} bind:this={pinsEl} aria-label="Объекты на карте">
-	{#each properties as p (p.slug)}
-		<a class="pin" href="/objects/{p.slug}" tabindex={showPins ? 0 : -1}>
-			<span class="stem"></span>
-			<span class="label">{p.place}</span>
-		</a>
+	{#each groups as g (g.place)}
+		{#if g.items.length === 1}
+			<a class="pin" href="/objects/{g.items[0].slug}" tabindex={showPins ? 0 : -1}>
+				<span class="stem"></span>
+				<span class="label">{g.place}</span>
+			</a>
+		{:else}
+			<div class="pin multi" class:open={openGroup === g.place} role="group" aria-label="{g.place}: {g.items.length} объекта" onpointerleave={(e) => e.pointerType === 'mouse' && (openGroup = null)}>
+				<span class="stem"></span>
+				<button class="label" tabindex={showPins ? 0 : -1} aria-expanded={openGroup === g.place} onpointerenter={(e) => e.pointerType === 'mouse' && (openGroup = g.place)} onclick={() => (openGroup = openGroup === g.place ? null : g.place)}>{g.place} <em>· {g.items.length}</em></button>
+				<ul class="plist">
+					{#each g.items as p (p.slug)}
+						<li><a href="/objects/{p.slug}" tabindex={openGroup === g.place ? 0 : -1} onclick={() => (openGroup = null)}><span>{p.title}</span><small>{[fmtPrice(p.price), p.area && `${p.area} м²`, p.sea?.meters && `${p.sea.meters < 1000 ? `${Math.round(p.sea.meters / 10) * 10} м` : `${(p.sea.meters / 1000).toFixed(1)} км`} до моря`].filter(Boolean).join(' · ')}</small></a></li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 	{/each}
 </nav>
 
@@ -950,8 +974,67 @@
 		box-shadow: 0 0 8px var(--accent);
 	}
 	.pin:hover .label,
-	.pin:focus-visible .label {
+	.pin:focus-visible .label,
+	.pin.open .label {
 		border-color: var(--accent);
+	}
+	button.label {
+		color: inherit;
+		font: inherit;
+		font-size: 13px;
+		cursor: pointer;
+	}
+	.label em {
+		font-style: normal;
+		color: var(--accent);
+	}
+	.plist {
+		position: absolute;
+		left: 0;
+		bottom: calc(8px + var(--lift) + 36px);
+		translate: -50% 6px;
+		margin: 0;
+		padding: 4px;
+		list-style: none;
+		display: grid;
+		gap: 2px;
+		width: max-content;
+		max-width: min(320px, 86vw);
+		background: rgba(3, 9, 13, 0.72);
+		backdrop-filter: blur(10px);
+		border: 1px solid var(--line);
+		opacity: 0;
+		visibility: hidden;
+		transition:
+			opacity 0.25s,
+			translate 0.25s,
+			visibility 0s 0.25s;
+	}
+	.pin.open .plist {
+		opacity: 1;
+		visibility: visible;
+		translate: -50% 0;
+		transition:
+			opacity 0.25s,
+			translate 0.25s;
+	}
+	.plist a {
+		display: grid;
+		gap: 2px;
+		padding: 8px 12px;
+		text-decoration: none;
+		color: var(--ink);
+		font-size: 13px;
+		border-left: 2px solid transparent;
+	}
+	.plist a:hover,
+	.plist a:focus-visible {
+		background: rgba(255, 210, 154, 0.08);
+		border-left-color: var(--accent);
+	}
+	.plist small {
+		font-size: 11px;
+		color: var(--muted);
 	}
 	.tape {
 		position: fixed;

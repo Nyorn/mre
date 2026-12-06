@@ -39,9 +39,38 @@
 	let month = $state(new Date().getMonth());
 	let playing = $state(false);
 	const compass = (az) => ['С', 'СВ', 'В', 'ЮВ', 'Ю'][Math.round(az / 45)] ?? '';
+	// sun over the day: NOAA solar position for this spot, mid-month, Bulgarian local time (EET/EEST)
+	let hour = $state(null);
+	function sunAt(m, h) {
+		const r = Math.PI / 180, tz = m >= 3 && m <= 9 ? 3 : 2;
+		const doy = (Date.UTC(2026, m, 15) - Date.UTC(2026, 0, 0)) / 864e5;
+		const ut = h - tz, g = ((2 * Math.PI) / 365) * (doy - 1 + (ut - 12) / 24);
+		const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+		const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+		const ha = ((ut * 60 + eqt + 4 * p.lon) / 4 - 180) * r, la = p.lat * r;
+		const el = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) / r;
+		const az = (Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(la) - Math.tan(dec) * Math.cos(la)) / r + 540) % 360;
+		return { el, az };
+	}
+	const hhmm = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+	const sunNow = $derived(hour === null ? null : sunAt(month, hour));
 	$effect(() => {
-		if (arrived && sun.length && !playing) sceneRef.api?.objectSun(sun[month].az);
+		if (!arrived || !sun.length || playing) return;
+		if (sunNow) sceneRef.api?.objectSunAt(sunNow.az, sunNow.el);
+		else sceneRef.api?.objectSun(sun[month].az);
 	});
+	// terrace view
+	const floorN = $derived(parseInt(p.floor) || 2);
+	let viewOn = $state(false);
+	let viewBusy = $state(false);
+	async function terrace(on) {
+		if (viewBusy) return;
+		viewBusy = true;
+		viewOn = on;
+		const ok = await sceneRef.api?.terraceView(on, { floor: floorN, az: p.viewAz ?? null });
+		if (on && ok === false) viewOn = false;
+		viewBusy = false;
+	}
 	let walkT = $state(-1);
 	async function walkToSea() {
 		if (walkT >= 0) return;
@@ -51,6 +80,7 @@
 	}
 	async function playSunrise() {
 		if (playing) return;
+		hour = null;
 		playing = true;
 		await sceneRef.api?.objectSun(sun[month].az, { play: true });
 		playing = false;
@@ -97,7 +127,7 @@
 </svelte:head>
 
 <article>
-	<section class="first" class:on={arrived} class:walking={walkT >= 0}>
+	<section class="first" class:on={arrived} class:walking={walkT >= 0} class:viewing={viewOn}>
 		<a class="link-quiet back" href="/">← Всё побережье</a>
 		<div class="head">
 			{#if p.demo}<span class="demo-tag">Демо-объект, данные условные</span>{/if}
@@ -119,10 +149,18 @@
 				<div class="acts">
 					<button class="play-sun" onclick={playSunrise} disabled={playing || walkT >= 0}>{playing ? 'Солнце встаёт…' : '▶ Смотреть рассвет на макете'}</button>
 					{#if p.ctx?.beach}
-						<button class="play-sun" onclick={walkToSea} disabled={walkT >= 0 || playing}>Пройти до моря · {p.ctx.beach.min} мин</button>
+						<button class="play-sun" onclick={walkToSea} disabled={walkT >= 0 || playing || viewOn}>Пройти до моря · {p.ctx.beach.min} мин</button>
 					{/if}
+					<button class="play-sun" onclick={() => terrace(!viewOn)} disabled={walkT >= 0 || playing || viewBusy}>{viewOn ? '← К комплексу' : `Вид с террасы · ${floorN} этаж`}</button>
 				</div>
+				<label class="day">
+					<span>Солнце днём · <b>{hour === null ? 'тени по часам' : hhmm(hour)}</b>{#if sunNow}<i> · {sunNow.el > 0 ? `высота ${Math.round(sunNow.el)}°` : 'солнце за горизонтом'}</i>{/if}</span>
+					<input type="range" min="5" max="21" step="0.25" value={hour ?? 7} oninput={(e) => (hour = +e.currentTarget.value)} aria-label="Время суток" />
+				</label>
 			</div>
+		{/if}
+		{#if viewOn}
+			<p class="viewnote">Вид с {floorN} этажа {p.viewAz != null ? '' : 'в сторону моря '}— модель по рельефу и застройке OpenStreetMap, не фото. Настоящий вид — в видео ниже.</p>
 		{/if}
 		{#if walkT >= 0 && p.ctx?.beach}
 			<div class="walkhud" aria-live="polite">
@@ -297,6 +335,47 @@
 	.first.on .head {
 		opacity: 1;
 		translate: 0 0;
+	}
+	.first.viewing .head,
+	.first.viewing .view,
+	.first.viewing .scroll {
+		opacity: 0 !important;
+		transition: opacity 0.6s;
+	}
+	.day {
+		display: grid;
+		gap: 4px;
+		width: min(100%, 380px);
+		font-size: 12px;
+		color: var(--muted);
+		pointer-events: auto;
+	}
+	.day b {
+		font-weight: 400;
+		color: #ffd29a;
+		font-variant-numeric: tabular-nums;
+	}
+	.day i {
+		font-style: normal;
+	}
+	.day input {
+		width: 100%;
+		accent-color: #ffd29a;
+	}
+	.viewnote {
+		position: fixed;
+		left: 50%;
+		bottom: 30px;
+		translate: -50% 0;
+		z-index: 12;
+		max-width: min(560px, calc(100vw - 32px));
+		padding: 10px 16px;
+		font-size: 12px;
+		color: var(--muted);
+		text-align: center;
+		background: rgba(3, 9, 13, 0.55);
+		backdrop-filter: blur(8px);
+		border: 1px solid var(--line);
 	}
 	.first.walking .head,
 	.first.walking .sunrise,
@@ -711,6 +790,12 @@
 		}
 		.months button {
 			width: 24px;
+		}
+		.viewnote {
+			top: 64px;
+			bottom: auto;
+			width: calc(100vw - 32px);
+			font-size: 11px;
 		}
 		.walkhud {
 			bottom: 92px;
