@@ -8,6 +8,8 @@
 
 <svelte:head>
 	<title>Связаться · Sea Estate</title>
+	<meta property="og:title" content="Связаться с Sea Estate" />
+	<meta property="og:description" content="Вопрос по объекту или по покупке в Болгарии — ответим в течение рабочего дня." />
 	<meta name="description" content="Вопрос по объекту или по покупке в Болгарии — оставьте контакт, ответим в течение рабочего дня." />
 </svelte:head>
 

@@ -122,7 +122,14 @@
 <svelte:head>
 	<title>{p.title} — {formatDistance(p.sea.meters)} до моря · Sea Estate</title>
 	<meta name="description" content="{p.title}, {p.place}. {p.area ? `${p.area} м², ` : ''}{price}. {p.line} До моря {formatDistance(p.sea.meters)}." />
-	{#if photos[0]}<meta property="og:image" content="https://sea-estate.com{photos[0].src}" />{/if}
+	<meta property="og:type" content="article" />
+	<meta property="og:title" content="{p.title} — {price}, {formatDistance(p.sea.meters)} до моря" />
+	<meta property="og:description" content="{p.place}. {p.line}" />
+	<meta property="og:image" content="https://sea-estate.com/og/{p.slug}.jpg" />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="{p.title}: 3D-макет комплекса у моря и фото квартиры" />
+	<meta name="twitter:image" content="https://sea-estate.com/og/{p.slug}.jpg" />
 	{@html `<script type="application/ld+json">${jsonLd}</script>`}
 </svelte:head>
 

@@ -10,3 +10,6 @@ node_modules
 
 tools/buildings_osm.json
 tools/roads_osm.json
+
+# raw 3D frames for link previews (re-capture from the site)
+tools/og_raw/

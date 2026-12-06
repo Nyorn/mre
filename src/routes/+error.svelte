@@ -6,7 +6,7 @@
 	});
 </script>
 
-<svelte:head><title>{page.status} · Sea Estate</title></svelte:head>
+<svelte:head><title>{page.status} · Sea Estate</title><meta name="robots" content="noindex" /></svelte:head>
 
 <article class="page">
 	<p class="kicker">{page.status}</p>

@@ -18,6 +18,17 @@
 
 <svelte:head>
 	<link rel="canonical" href="https://sea-estate.com{page.url.pathname === '/' ? '' : page.url.pathname}" />
+	<meta property="og:site_name" content="Sea Estate" />
+	<meta property="og:locale" content="ru_RU" />
+	<meta property="og:url" content="https://sea-estate.com{page.url.pathname === '/' ? '' : page.url.pathname}" />
+	<meta name="twitter:card" content="summary_large_image" />
+	{#if !page.url.pathname.startsWith('/objects/')}
+		<meta property="og:type" content="website" />
+		<meta property="og:image" content="https://sea-estate.com/og/home.jpg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta name="twitter:image" content="https://sea-estate.com/og/home.jpg" />
+	{/if}
 </svelte:head>
 
 <a class="skip-link" href="#main">К содержанию</a>

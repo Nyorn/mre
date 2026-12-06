@@ -2771,6 +2771,8 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const away = (o) => viewing ? o.position.distanceTo(camera.position) > 9 : !on || o.position.x < H.x - 2 || o.position.x > H.z + 2 || o.position.z < H.y - 2 || o.position.z > H.w + 2;
 			for (const y of yachts) y.g.visible = away(y.g);
 			for (const sh of ships) sh.obj.visible = away(sh.obj);
+			// map-scale gull flocks (~70 m wingspan) turn into giant white darts next to the tile
+			if (on && current?.tile?.grp.visible) flockMesh.visible = false;
 		}
 		updateLighthouses(time);
 		const story = phase === 'over' && controlsOn && !ctrl.touched && !tween?.isActive();
