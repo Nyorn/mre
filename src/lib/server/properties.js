@@ -10,6 +10,17 @@ const mediaFor = (slug) => MEDIA[`../../../static/objects/${slug}/media.json`] ?
 const CTX = import.meta.glob('../../../static/objects/*/context.json', { eager: true, import: 'default' });
 const ctxFor = (slug) => CTX[`../../../static/objects/${slug}/context.json`] ?? null;
 
+// Owner-confirmed shortcut to the beach through the complex grounds (not in OSM): walk ≈ straight line × 1.15
+// at 80 m/min; the street route stays as a reference. The path is a densified straight line for the 3D walk.
+function directBeach(p, ctx) {
+	const b = ctx?.beach;
+	if (!p.beachDirect || !b) return ctx;
+	const walk = Math.round((b.straight * 1.15) / 10) * 10;
+	const n = 24;
+	const path = Array.from({ length: n + 1 }, (_, i) => [p.lat + ((b.at[0] - p.lat) * i) / n, p.lon + ((b.at[1] - p.lon) * i) / n]);
+	return { ...ctx, beach: { ...b, walk, min: Math.max(1, Math.ceil(walk / 80)), direct: true, path, streets: { walk: b.walk, min: b.min } } };
+}
+
 let cache;
 export function getProperties() {
 	if (cache) return cache;
@@ -18,7 +29,7 @@ export function getProperties() {
 		const airport = AIRPORTS.map((a) => ({ name: a.name, meters: metersBetween([p.lat, p.lon], a.at) })).sort(
 			(a, b) => a.meters - b.meters
 		)[0];
-		return { ...p, sea: { meters: coast.meters, point: coast.point }, airport, media: mediaFor(p.slug), ctx: ctxFor(p.slug) };
+		return { ...p, sea: { meters: coast.meters, point: coast.point }, airport, media: mediaFor(p.slug), ctx: directBeach(p, ctxFor(p.slug)) };
 	});
 	return cache;
 }

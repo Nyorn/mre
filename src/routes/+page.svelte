@@ -140,7 +140,7 @@
 		<h2 id="c2">Вместо «первой линии» — метры и минуты</h2>
 		<p>
 			В объявлениях «первой линией» называют и дом через три улицы. Мы пишем цифры: сколько метров до воды по прямой и
-			сколько минут идти до пляжа по настоящим улицам.{#if proof}{' '}Например, {proof.title[0].toLowerCase() + proof.title.slice(1)} в {proof.place === 'Обзор' ? 'Обзоре' : proof.place}: {formatDistance(proof.sea.meters)} до воды, {proof.ctx.beach.min} минут пешком до пляжа.{/if}
+			сколько минут идти до пляжа пешком.{#if proof}{' '}Например, {proof.title[0].toLowerCase() + proof.title.slice(1)} в {proof.place === 'Обзор' ? 'Обзоре' : proof.place}: {formatDistance(proof.sea.meters)} до воды, {proof.ctx.beach.min} минут пешком до пляжа.{/if}
 		</p>
 	</section>
 	<div class="gap" aria-hidden="true"></div>
