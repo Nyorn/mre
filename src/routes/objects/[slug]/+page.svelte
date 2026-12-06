@@ -189,7 +189,7 @@
 						<video src={p.media.tour.src} poster={p.media.tour.poster} controls autoplay playsinline></video>
 					{:else}
 						<button class="play" onclick={() => (tourOn = true)} style:background-image="url({p.media.tour.poster})">
-							<span>▶ Смотреть обход квартиры · 2:35</span>
+							<span>▶ Смотреть обход квартиры{#if p.media.tour.dur} · {Math.floor(p.media.tour.dur / 60)}:{String(p.media.tour.dur % 60).padStart(2, '0')}{/if}</span>
 						</button>
 					{/if}
 				</div>

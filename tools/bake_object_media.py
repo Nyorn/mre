@@ -29,7 +29,8 @@ if videos:
     ff("-i", v, "-an", "-vf", "scale=-2:'min(1280,ih)'", "-c:v", "libx264", "-crf", "31", "-preset", "slow",
        "-movflags", "+faststart", "-pix_fmt", "yuv420p", os.path.join(OUT, "tour.mp4"))
     ff("-ss", "12", "-i", v, "-frames:v", "1", "-q:v", "3", os.path.join(OUT, "tour.jpg"))
-    media["tour"] = {"src": f"/objects/{slug}/tour.mp4", "poster": f"/objects/{slug}/tour.jpg"}
+    dur = subprocess.run([FF.replace("ffmpeg", "ffprobe"), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v], capture_output=True, text=True).stdout.strip()
+    media["tour"] = {"src": f"/objects/{slug}/tour.mp4", "poster": f"/objects/{slug}/tour.jpg", "dur": round(float(dur)) if dur else None}
     if v0 is not None:
         ff("-ss", str(v0), "-t", str(v1 - v0), "-i", v, "-an", "-vf", "scale=-2:'min(960,ih)'", "-c:v", "libx264",
            "-crf", "26", "-preset", "slow", "-movflags", "+faststart", "-pix_fmt", "yuv420p", os.path.join(OUT, "view.mp4"))

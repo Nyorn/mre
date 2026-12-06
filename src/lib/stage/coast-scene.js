@@ -745,9 +745,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
           void main(){ vS=side; vD=dist; vec4 w=modelMatrix*vec4(position,1.);
             float d=length(w.xyz-cameraPosition); w.xz+=nrm*side*clamp(d*.0042,.02,.6);
             vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-				fragmentShader: `uniform float uTime,uSunElev,uFocusAmt,uRibbon; uniform vec3 uFocus; uniform vec2 uKM; varying float vS,vD; varying vec3 vW;
+				fragmentShader: `uniform float uTime,uSunElev,uFocusAmt,uRibbon,uHoleK; uniform vec3 uFocus; uniform vec2 uKM; uniform vec4 uTileRect; varying float vS,vD; varying vec3 vW;
           void main(){
             float zf=mix(-uKM.y*.5-4., uKM.y*.5+30., uRibbon); if(vW.z>zf) discard;
+            if(uHoleK>.5){ vec2 tm=max(uTileRect.xy-vW.xz, vW.xz-uTileRect.zw); if(max(tm.x,tm.y)<2.) discard; }
             float head=exp(-(zf-vW.z)*.22)*(1.-step(.999,uRibbon));
             float core=exp(-vS*vS*22.)*.8, glow=exp(-vS*vS*2.5)*.3;
             float pulse=pow(.5+.5*sin(vD*.22-uTime*.9),6.)*.55;
@@ -812,12 +813,13 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				depthWrite: false,
 				side: THREE.DoubleSide,
 				blending: THREE.AdditiveBlending,
-				vertexShader: `attribute float side,dist; attribute vec2 nrm; varying float vS,vD,vCam;
-          void main(){ vS=side; vD=dist; vec4 w=modelMatrix*vec4(position,1.);
+				vertexShader: `attribute float side,dist; attribute vec2 nrm; varying float vS,vD,vCam; varying vec3 vWo;
+          void main(){ vS=side; vD=dist; vec4 w=modelMatrix*vec4(position,1.); vWo=w.xyz;
             float d=length(w.xyz-cameraPosition); vCam=d; w.xz+=nrm*side*clamp(d*.0026,.015,.6); w.y+=d*.002;
             gl_Position=projectionMatrix*viewMatrix*w; }`,
-				fragmentShader: `uniform float uTime,uSunElev,uRibbon,uOutl; varying float vS,vD,vCam;
-          void main(){ float core=exp(-vS*vS*6.);
+				fragmentShader: `uniform float uTime,uSunElev,uRibbon,uOutl,uHoleK; uniform vec4 uTileRect; varying float vS,vD,vCam; varying vec3 vWo;
+          void main(){ if(uHoleK>.5){ vec2 tm=max(uTileRect.xy-vWo.xz, vWo.xz-uTileRect.zw); if(max(tm.x,tm.y)<4.) discard; }
+            float core=exp(-vS*vS*6.);
             float dash=smoothstep(.15,.3,fract(vD*.9-uTime*.15))*(1.-smoothstep(.75,.9,fract(vD*.9-uTime*.15)));
             float ng=1.-smoothstep(-.02,.2,uSunElev);
             vec3 c=mix(vec3(1.,.93,.8),vec3(1.,.72,.42),ng)*core*(.25+.75*dash)*(.28+.85*ng)*uRibbon*uOutl;
@@ -1235,11 +1237,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		new THREE.ShaderMaterial({
 			uniforms: { ...U, uNear: { value: new THREE.Vector2(NEAR0, NEAR1) }, uHi: { value: 0 } },
 			defines: { [kind]: 1, ...extra },
-			vertexShader: `uniform vec2 uNear; uniform vec4 uHole; uniform float uHoleK; varying vec3 vW, vN, vC; varying float vY, vH;
+			vertexShader: `uniform vec2 uNear; uniform vec4 uHole, uTileRect; uniform float uHoleK; varying vec3 vW, vN, vC; varying float vY, vH;
         void main(){
           vec3 ctr=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
           #ifndef NOHOLE
-            if(uHoleK>.5 && ctr.x>uHole.x && ctr.z>uHole.y && ctr.x<uHole.z && ctr.z<uHole.w){ gl_Position=vec4(2.,2.,2.,1.); return; }
+            if(uHoleK>.5 && ctr.x>uTileRect.x && ctr.z>uTileRect.y && ctr.x<uTileRect.z && ctr.z<uTileRect.w){ gl_Position=vec4(2.,2.,2.,1.); return; }
           #endif
           float grow=1.-smoothstep(uNear.x,uNear.y,length(ctr-cameraPosition));
           vec3 p=position;
@@ -1525,9 +1527,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			fragmentShader: `uniform float uShow, uDraw, uLen, uTime, uFlow; varying float vS; varying vec2 vUv;
         void main(){ if(vS>uDraw*uLen) discard;
           float edge=exp(-pow((vUv.y-.5)/.22,2.));                     // soft core across the ribbon
-          float flow=uFlow>0.?.5+.7*step(.45,fract(vS/.03-uTime*1.1)):1.;   // walking dashes toward the sea
+          float flow=uFlow>.5?.5+.7*step(.45,fract(vS/.03-uTime*1.1)):1.;   // walking dashes toward the sea
           float head=exp(-pow((uDraw*uLen-vS)/.02,2.))*1.6*step(uDraw,.999);
-          gl_FragColor=vec4(vec3(1.,.8,.5)*edge*(flow+head)*uShow,1.); }`
+          float tail=uFlow<0. ? 1.-smoothstep(.2,1.,vS/uLen) : 1.;
+          gl_FragColor=vec4(vec3(1.,.8,.5)*edge*(flow+head)*tail*uShow,1.); }`
 		});
 	// flat ribbon along a polyline, width in world units, with an "along" distance attribute
 	function ribbon(P, width, closed = false) {
@@ -1593,11 +1596,15 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		if (c.sun?.length) {
 			const fan = new THREE.Group();
 			const base = m.pos.clone().setY(0.02);
+			const top = m.pos.y + 0.03; // inland objects sit on a hill: rays start at the complex and run down to the sea
 			for (const s of [c.sun[5], c.sun[2], c.sun[11]]) {
 				const a = THREE.MathUtils.degToRad(s.az);
 				const d = new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)); // azimuth from north, clockwise; -z is north
-				const r = ribbon([base.clone().addScaledVector(d, 0.35), base.clone().addScaledVector(d, 3.2)], 0.012);
-				r.material.uniforms.uFlow.value = 0;
+				const P0 = base.clone().addScaledVector(d, 0.35).setY(top), P1 = base.clone().addScaledVector(d, 1.4);
+				P1.y = Math.max(0.02, heightLin(P1.x / KW + 0.5, P1.z / KH + 0.5) + 0.02);
+				const r = ribbon([P0, P0.clone().lerp(P1, 0.5).setY(Math.max(0.02, heightLin((P0.x + P1.x) / 2 / KW + 0.5, (P0.z + P1.z) / 2 / KH + 0.5) + 0.02, (P0.y + P1.y) / 2)), P1], 0.012);
+				r.userData.fade = true;
+				r.material.uniforms.uFlow.value = -1; // fading ray
 				r.userData.az = s.az;
 				fan.add(r);
 			}
@@ -1612,7 +1619,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		m.ctx.grp.traverse((o) => {
 			const un = o.material?.uniforms;
 			if (!un) return;
-			gsap.to(un.uShow, { value: k * (o.parent === m.ctx.fan ? 0.55 : 1), duration: on ? 1.2 : 0.4 });
+			gsap.to(un.uShow, { value: k * (o.parent === m.ctx.fan ? 0 : 1), duration: on ? 1.2 : 0.4 }); // rays: only the chosen month, via objectSun
 			if (on) {
 				un.uDraw.value = 0;
 				gsap.to(un.uDraw, { value: 1, duration: o === m.ctx.walk ? 2.6 : 1.6, delay: o === m.ctx.walk ? 0.7 : 0, ease: 'power2.inOut' });
@@ -1773,7 +1780,8 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (!inner) continue;
 			for (const [la, lo] of b.p) gmin = Math.min(gmin, groundY(fu(lo), fv(la))[1]);
 			const y0 = gmin - 0.002, y1 = gmin + b.h * HBm + 0.002;
-			const hi = poly && inPoly(cx, cz, poly) ? 1 : 0;
+			// complex = its OSM grounds, or (when the grounds aren't mapped) the blocks right around the pin
+			const hi = poly ? (inPoly(cx, cz, poly) ? 1 : 0) : Math.hypot(cx - m.pos.x, cz - m.pos.z) < 0.11 ? 1 : 0;
 			// orientation: make the ring counter-clockwise seen from above (x right, z down)
 			let area = 0;
 			for (let i = 0; i < ring.length; i++) { const [x1, z1] = ring[i], [x2, z2] = ring[(i + 1) % ring.length]; area += x1 * z2 - x2 * z1; }
@@ -1996,6 +2004,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		const a = toW(N, Wl), b = toW(S, E);
 		const bx = (b[0] - a[0]) * EDGE * 1.02, bz = (b[1] - a[1]) * EDGE * 1.02;
 		if (m.lifeMat) gsap.set(m.lifeMat.uniforms.uShow, { value: 0 });
+		m.groundAt = (x, z) => {
+			const a0 = toW(N, Wl), b0 = toW(S, E);
+			const u = (x - a0[0]) / (b0[0] - a0[0]), v = (z - a0[1]) / (b0[1] - a0[1]);
+			if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+			return groundY(u, v)[1];
+		};
 		m.tile = { grp, tex: gt, rect: new THREE.Vector4(a[0], a[1], b[0], b[1]), hole: new THREE.Vector4(a[0] + bx, a[1] + bz, b[0] - bx, b[1] - bz), mats: [mat, ...grp.children.filter((c) => c.material?.uniforms?.uShow && c !== ground).map((c) => c.material)] };
 		return m.tile;
 	}
@@ -2037,9 +2051,20 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const A = THREE.MathUtils.degToRad((m.p.ctx.sun?.[5]?.az ?? 60) + 18);
 			const d = new THREE.Vector3(Math.sin(A), 0, -Math.cos(A)); // toward the June sunrise
 			const left = new THREE.Vector3(d.z, 0, -d.x);
-			const D = mobile ? 1.5 : 1.05, H = mobile ? 0.48 : 0.4;
+			const D = mobile ? 1.5 : 1.05;
+			let H = mobile ? 0.48 : 0.4;
+			// inland objects: hills behind the camera are exaggerated ×4 — keep the eye above every slope on the way
+			const cp = m.pos.clone().addScaledVector(d, -D).addScaledVector(left, mobile ? 0 : -0.18);
+			// the sight line camera → object must pass above the ground: camY ≥ (h + margin − objY·k) / (1 − k)
+			let need = 0;
+			for (let i = 0; i < 12; i++) {
+				const k = i / 12, q = cp.clone().lerp(m.pos, k);
+				const h = heightLin(q.x / KW + 0.5, q.z / KH + 0.5) + 0.06;
+				need = Math.max(need, (h - m.pos.y * k) / (1 - k));
+			}
+			H = Math.max(H, need - m.pos.y + 0.12);
 			return {
-				pos: m.pos.clone().addScaledVector(d, -D).addScaledVector(left, mobile ? 0 : -0.18).setY(m.pos.y + H),
+				pos: cp.setY(m.pos.y + H),
 				tgt: m.pos.clone().addScaledVector(d, mobile ? 0.12 : 0.25).addScaledVector(left, mobile ? 0 : 0.3).setY(m.pos.y - (mobile ? 0.26 : 0.03)),
 				via: m.pos.clone().addScaledVector(d, 6).add(new THREE.Vector3(0, 7, 0))
 			};
@@ -2437,7 +2462,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			walking = false;
 			arrT = performance.now() / 1000;
 			if (m.ctx?.walk) gsap.to(m.ctx.walk.material.uniforms.uShow, { value: 1, duration: 1.2 });
-			m.ctx?.fan?.children.forEach((r) => gsap.to(r.material.uniforms.uShow, { value: 0.55, duration: 1.2 }));
+			if (m.ctx?.fan) gsap.to(m.ctx.fan.children[0].material.uniforms.uShow, { value: 0.45, duration: 1.2 });
 			return true;
 		},
 		/** object page: show the sun at a real azimuth; play=true runs a sunrise from below the sea horizon */
@@ -2446,7 +2471,21 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			sunAzRest = azFromNorth(azDeg);
 			gsap.to(U.uSunAz, { value: sunAzRest, duration: reduce ? 0 : 1.2, ease: 'sine.inOut', onUpdate: setSun });
 			if (current.ctx.fan)
-				current.ctx.fan.children.forEach((r) => gsap.to(r.material.uniforms.uShow, { value: Math.abs(r.userData.az - azDeg) < 8 ? 0.9 : 0.3, duration: 0.6 }));
+				current.ctx.fan.children.forEach((r) => {
+					// one ray for the chosen month, re-aimed at its exact azimuth
+					const a = THREE.MathUtils.degToRad(azDeg);
+					r.rotation.set(0, 0, 0);
+					r.position.set(0, 0, 0);
+					r.updateMatrix();
+					gsap.to(r.material.uniforms.uShow, { value: r === current.ctx.fan.children[0] ? 0.45 : 0, duration: 0.6 });
+					if (r === current.ctx.fan.children[0]) {
+						const d0 = THREE.MathUtils.degToRad(r.userData.az);
+						const piv = current.pos;
+						r.position.copy(piv);
+						r.rotation.y = d0 - a;
+						r.position.sub(piv.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), d0 - a));
+					}
+				});
 			if (play && !reduce) {
 				gsap.killTweensOf(U.uSunElev);
 				U.uSunElev.value = -0.1;
@@ -2613,6 +2652,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		updateSea(dt);
 		if (typeof updateCars === 'function') updateCars(dt);
 		if (current?.updateLife && current.tile?.grp.visible) current.updateLife(dt, time);
+		for (const mk of marks) if (mk.tile?.grp.visible) { mk.beam.visible = false; mk.sparks.visible = false; } else if (!mk.ctx || mk !== current) { mk.beam.visible = true; mk.sparks.visible = true; }
 		{
 			// map-scale boats are giants next to the detailed tile: keep them out of it
 			const H = U.uHole.value, on = U.uHoleK.value > 0.5;
@@ -2641,6 +2681,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const o = objBase.pos.clone().sub(objBase.tgt);
 			const c = Math.cos(ang), sn = Math.sin(ang);
 			camera.position.set(objBase.tgt.x + o.x * c - o.z * sn, objBase.pos.y, objBase.tgt.z + o.x * sn + o.z * c);
+		}
+		if (current?.groundAt && (phase === 'object' || phase === 'flying')) {
+			const g = current.groundAt(camera.position.x, camera.position.z);
+			const clear = walking ? 0.03 : 0.12;
+			if (g !== null && camera.position.y < g + clear) camera.position.y = g + clear;
 		}
 		camera.lookAt(look);
 		// phones: the text sits in the lower half, so lift the picture into the upper part of the screen

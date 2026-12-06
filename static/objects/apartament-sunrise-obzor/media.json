@@ -111,7 +111,8 @@
  ],
  "tour": {
   "src": "/objects/apartament-sunrise-obzor/tour.mp4",
-  "poster": "/objects/apartament-sunrise-obzor/tour.jpg"
+  "poster": "/objects/apartament-sunrise-obzor/tour.jpg",
+  "dur": 155
  },
  "view": {
   "src": "/objects/apartament-sunrise-obzor/view.mp4",
