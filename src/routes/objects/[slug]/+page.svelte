@@ -4,6 +4,8 @@
 	import LeadForm from '#lib/LeadForm.svelte';
 	import Messengers from '#lib/Messengers.svelte';
 	import FloorPlan from '#lib/FloorPlan.svelte';
+	import BuyCosts from '#lib/BuyCosts.svelte';
+	import Climate from '#lib/Climate.svelte';
 
 	let { data } = $props();
 	const p = $derived(data.property);
@@ -25,8 +27,6 @@
 	const photos = $derived(p.media?.photos ?? []);
 	const waText = $derived(`Здравствуйте! Интересует «${p.title}» (${p.place}${p.price ? `, ${eur(p.price)}` : ''}). Можно договориться о показе?`);
 	// transfer costs over the price: local tax 2–2.5 % + notary ~1 % + registry 0.1 % (verify with the notary)
-	const round100 = (n) => Math.round(n / 100) * 100;
-	const extra = $derived(p.price ? [round100(p.price * 0.031), round100(p.price * 0.036)] : null);
 	let open = $state(-1);
 	let tourOn = $state(false);
 	function step(d) {
@@ -281,14 +281,22 @@
 			</ul>
 		</section>
 
+		{#if p.price}
+			<section class="block">
+				<h2>Сколько стоит покупка</h2>
+				<BuyCosts price={p.price} place={p.place} fee={p.fee} commission={p.highlights?.some((h) => /без комисси/i.test(h)) ? 0 : (p.commission ?? 0)} />
+			</section>
+		{/if}
+
+		{#if p.ctx?.climate}
+			<section class="block">
+				<h2>Море по месяцам</h2>
+				<Climate climate={p.ctx.climate} src={p.ctx.climateSrc} />
+			</section>
+		{/if}
+
 		<section class="block">
 			<h2>Покупка</h2>
-			{#if extra}
-				<p class="lead">
-					Сверх цены — примерно {eur(extra[0])}–{eur(extra[1])}: местный налог, нотариус и регистрация. Точную сумму назовём
-					до задатка.
-				</p>
-			{/if}
 			<ul class="near">
 				<li>Запросим нотариальный акт собственника и справку об обременениях — до того, как вы что-то заплатите</li>
 				{#if p.fee}<li>Проверим, что по таксе поддержки ({eur(p.fee)} в год) нет долгов перед комплексом</li>{/if}
