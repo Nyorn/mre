@@ -194,7 +194,25 @@ hp = Image.new("RGB", (HN, HN))
 hp.putdata([(int((heights[j][i] + 1000) * 10) >> 8 & 255, int((heights[j][i] + 1000) * 10) & 255, 0 if sea[j][i] else 255)
             for j in range(HN) for i in range(HN)])
 hp.save(os.path.join(OUT, "height.png"))
-json.dump({"bbox": [S, N, W, E], "buildings": bld, "trees": trees, "src": "OpenStreetMap contributors (ODbL); DEM: Mapzen Terrarium"},
+# movement network for the scene's life layer: streets (cars), footways (people), shoreline and beaches (bathers)
+def simp(pts, eps=0.00004):
+    out = [pts[0]]
+    for q in pts[1:-1]:
+        if abs(q[0] - out[-1][0]) + abs(q[1] - out[-1][1]) > eps: out.append(q)
+    out.append(pts[-1]); return [[round(a, 6), round(b, 6)] for a, b in out]
+CAR = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street"}
+FOOT = {"footway", "path", "pedestrian", "living_street", "residential", "service", "steps", "cycleway"}
+roads, paths, coast, beaches = [], [], [], []
+for e in els:
+    t = e.get("tags", {}); g = e.get("geometry")
+    if e["type"] != "way" or not g: continue
+    pts = [(x["lat"], x["lon"]) for x in g]
+    hw = t.get("highway")
+    if hw in CAR: roads.append([3 if hw in ("motorway", "trunk", "primary", "secondary") else 1, simp(pts)])
+    if hw in FOOT: paths.append(simp(pts))
+    if t.get("natural") == "coastline": coast.append(simp(pts, 0.00002))
+    if t.get("natural") == "beach" and pts[0] == pts[-1]: beaches.append(simp(pts))
+json.dump({"bbox": [S, N, W, E], "buildings": bld, "trees": trees, "roads": roads, "paths": paths, "coast": coast, "beaches": beaches, "src": "OpenStreetMap contributors (ODbL); DEM: Mapzen Terrarium"},
           open(os.path.join(OUT, "tile.json"), "w"), separators=(",", ":"))
 print("tile:", round(HALF * 2, 1), "km, buildings", len(bld), "trees", len(trees),
       "KB:", {f: os.path.getsize(os.path.join(OUT, f)) // 1024 for f in os.listdir(OUT)})

@@ -1844,10 +1844,158 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			grp.add(trees);
 			m.tileTrees = trees;
 		}
+
+		// life layer: cars on real streets, people on footways and on the route to the beach, bathers, boards
+		{
+			const toPts = (line, lift) => line.map(([la, lo]) => {
+				const a = fu(lo), b = fv(la);
+				const [x, y, z] = groundY(a, b);
+				return new THREE.Vector3(x, y + lift, z);
+			});
+			const A0 = toW(N, Wl), B0 = toW(S, E);
+			const wUV = (x, z) => [(x - A0[0]) / (B0[0] - A0[0]), (z - A0[1]) / (B0[1] - A0[1])];
+			const wLL = (x, z) => { const [a, b] = wUV(x, z); return [N - (N - S) * b, Wl + (E - Wl) * a]; };
+			const innerPt = ([la, lo]) => Math.min(fu(lo), 1 - fu(lo), fv(la), 1 - fv(la)) > EDGE * 1.1;
+			const mkLine = (P) => {
+				const cum = [0];
+				for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + P[i].distanceTo(P[i - 1]));
+				return { P, cum, len: cum.at(-1) };
+			};
+			const lines = (arr, lift) => arr.map((l) => l.filter(innerPt)).filter((l) => l.length > 1).map((l) => mkLine(toPts(l, lift))).filter((l) => l.len > 0.03);
+			const roadsL = lines((meta.roads || []).map((r) => r[1]), 0.0025);
+			const pathsL = lines(meta.paths || [], 0.0025);
+			const walkL = m.p.ctx?.beach?.path ? mkLine(toPts(m.p.ctx.beach.path, 0.0025)) : null;
+			const coastL = lines(meta.coast || [], 0);
+			let rnd = 23;
+			const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+			const pick = (L) => {
+				const tot = L.reduce((a, l) => a + l.len, 0);
+				let x = rand() * tot;
+				for (const l of L) if ((x -= l.len) <= 0) return l;
+				return L[0];
+			};
+			const agents = [];
+			// kind: 0 car, 1 walker, 2 beach-route walker, 3 bather on sand, 4 swimmer, 5 board
+			const NCAR = roadsL.length ? (mobile ? 50 : 140) : 0, NWALK = pathsL.length ? (mobile ? 140 : 380) : 0, NROUTE = walkL ? (mobile ? 24 : 50) : 0;
+			for (let i = 0; i < NCAR; i++) agents.push({ k: 0, l: pick(roadsL), s: 0, v: (0.006 + rand() * 0.006) * 2.2, dir: rand() < 0.5 ? 1 : -1, r: rand() });
+			for (let i = 0; i < NWALK; i++) agents.push({ k: 1, l: pick(pathsL), s: 0, v: (0.0011 + rand() * 0.0006) * 3, dir: rand() < 0.5 ? 1 : -1, r: rand() });
+			for (let i = 0; i < NROUTE; i++) agents.push({ k: 2, l: walkL, s: 0, v: (0.0011 + rand() * 0.0005) * 3, dir: i % 3 ? 1 : -1, r: rand() });
+			// beach: points along the real shoreline, on the sand (land side) and in the water (sea side)
+			const beachOK = (v) => {
+				if (!meta.beaches?.length) return true;
+				const [la, lo] = wLL(v.x, v.z);
+				return meta.beaches.some((b) => {
+					let c = false;
+					for (let i = 0, j = b.length - 1; i < b.length; j = i++)
+						if (b[i][0] > la !== b[j][0] > la && lo < ((b[j][1] - b[i][1]) * (la - b[i][0])) / (b[j][0] - b[i][0]) + b[i][1]) c = !c;
+					return c;
+				});
+			};
+			const NB = coastL.length ? (mobile ? 160 : 420) : 0;
+			for (let i = 0, tries = 0; i < NB && tries < NB * 30; tries++) {
+				const l = pick(coastL), s0 = rand() * l.len;
+				let k = 1;
+				while (k < l.cum.length - 1 && l.cum[k] < s0) k++;
+				const a = l.P[k - 1], b = l.P[k], t = (s0 - l.cum[k - 1]) / (l.cum[k] - l.cum[k - 1] || 1);
+				const base = a.clone().lerp(b, t);
+				const nx = -(b.z - a.z), nz = b.x - a.x, nl = Math.hypot(nx, nz) || 1;
+				// OSM coastline: land on the left of the way direction
+				const kind = rand() < 0.7 ? 3 : 4;
+				// OSM coastline keeps land on its left; in our x-east/z-south frame that is -(normal)
+				const off = kind === 3 ? -(0.006 + rand() * 0.03) : 0.004 + rand() * 0.02;
+				const p = base.clone().add(new THREE.Vector3((nx / nl) * off, 0, (nz / nl) * off));
+				if (kind === 3 && !beachOK(p)) continue;
+				p.y = kind === 3 ? groundY(...wUV(p.x, p.z))[1] + 0.002 : 0.004;
+				agents.push({ k: kind, p, ph: rand() * 6.28, r: rand() });
+				i++;
+			}
+			if (coastL.length)
+				for (let i = 0; i < (mobile ? 3 : 6); i++) {
+					const l = pick(coastL), s0 = rand() * l.len;
+					let k = 1;
+					while (k < l.cum.length - 1 && l.cum[k] < s0) k++;
+					const a = l.P[k - 1], b = l.P[k];
+					const nx = -(b.z - a.z), nz = b.x - a.x, nl = Math.hypot(nx, nz) || 1;
+					const o = 0.05 + rand() * 0.08;
+					const p = a.clone().add(new THREE.Vector3((nx / nl) * o, 0, (nz / nl) * o));
+					p.y = 0.004;
+					agents.push({ k: 5, p, c: p.clone(), ph: rand() * 6.28, r: rand(), dx: (b.x - a.x) / (l.cum[k] - l.cum[k - 1] || 1), dz: (b.z - a.z) / (l.cum[k] - l.cum[k - 1] || 1) });
+				}
+			for (const a of agents) if (a.l) a.s = rand() * a.l.len;
+			const NA = agents.length;
+			const apos = new Float32Array(NA * 3), akind = new Float32Array(NA), arank = new Float32Array(NA), adir = new Float32Array(NA);
+			agents.forEach((a, i) => { akind[i] = a.k; arank[i] = a.r; adir[i] = a.dir > 0 ? 1 : 0; });
+			const ag = new THREE.BufferGeometry();
+			ag.setAttribute('position', new THREE.BufferAttribute(apos, 3));
+			ag.setAttribute('kind', new THREE.BufferAttribute(akind, 1));
+			ag.setAttribute('rank', new THREE.BufferAttribute(arank, 1));
+			ag.setAttribute('fwd', new THREE.BufferAttribute(adir, 1));
+			const lifeMat = new THREE.ShaderMaterial({
+				uniforms: { ...U, uPx: { value: renderer.getPixelRatio() }, uShow: { value: 0 }, uBusy: { value: 1 } },
+				transparent: true,
+				depthWrite: false,
+				vertexShader: `attribute float kind, rank, fwd; uniform float uPx, uSunElev, uShow, uBusy; varying float vK, vA, vF, vN;
+          void main(){ vK=kind; vF=fwd; vec4 mv=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*mv;
+            float day=smoothstep(-.05,.2,uSunElev); vN=1.-smoothstep(-.07,.03,uSunElev);
+            // how busy each kind is at this hour (rank decides who is out)
+            float busy = kind<.5 ? mix(.35,1.,day) : kind<2.5 ? mix(.12,1.,day) : kind<3.5 ? day*day : kind<4.5 ? day*day*.8 : day;
+            vA = step(rank, busy*uBusy)*uShow;
+            float px = kind<.5 ? 5.5 : kind>4.5 ? 6. : 3.6;
+            gl_PointSize = clamp(px/(-mv.z), 1.3, kind<.5?4.5:3.2)*uPx; }`,
+				fragmentShader: `varying float vK, vA, vF, vN; void main(){ if(vA<.01) discard; vec2 d=gl_PointCoord-.5; float r=length(d); if(r>.5) discard;
+          vec3 day = vK<.5 ? mix(vec3(.92,.92,.9),vec3(.75,.2,.15),step(.82,fract(vF*7.13+vK))) : vK<2.5 ? vec3(.98,.88,.74) : vK<3.5 ? vec3(1.,.62,.42) : vK<4.5 ? vec3(.95,.95,.9) : vec3(1.,.95,.85);
+          vec3 night = vK<.5 ? mix(vec3(1.,.18,.08),vec3(1.,.92,.75),vF)*2. : vec3(1.,.8,.55)*.9;
+          vec3 c=mix(day,night,vN);
+          float a=(1.-smoothstep(.3,.5,r))*vA;
+          gl_FragColor=vec4(c,a); }`
+			});
+			const lifePts = new THREE.Points(ag, lifeMat);
+			lifePts.frustumCulled = false;
+			lifePts.renderOrder = 5;
+			grp.add(lifePts);
+			const tv = new THREE.Vector3();
+			const along = (a, dt) => {
+				const l = a.l;
+				a.s += a.v * a.dir * dt;
+				if (a.s > l.len || a.s < 0) {
+					if (a.k === 0 && rand() < 0.5) a.s = a.s > l.len ? a.s - l.len : a.s + l.len;
+					else { a.dir *= -1; a.s = Math.min(l.len, Math.max(0, a.s)); }
+				}
+				let k = 1;
+				while (k < l.cum.length - 1 && l.cum[k] < a.s) k++;
+				const p0 = l.P[k - 1], p1 = l.P[k];
+				tv.lerpVectors(p0, p1, (a.s - l.cum[k - 1]) / (l.cum[k] - l.cum[k - 1] || 1));
+				if (a.k === 0) {
+					const nx = -(p1.z - p0.z), nz = p1.x - p0.x, nl = Math.hypot(nx, nz) || 1;
+					tv.x += (nx / nl) * 0.003 * a.dir;
+					tv.z += (nz / nl) * 0.003 * a.dir;
+				}
+				return tv;
+			};
+			m.lifeMat = lifeMat;
+			m.walkLine = walkL;
+			m.updateLife = (dt, time) => {
+				for (let i = 0; i < NA; i++) {
+					const a = agents[i];
+					let v;
+					if (a.l) v = along(a, dt);
+					else if (a.k === 4) v = tv.copy(a.p).setY(0.004 + Math.sin(time * 1.3 + a.ph) * 0.0006);
+					else if (a.k === 5) {
+						const o = Math.sin(time * 0.05 + a.ph) * 0.05;
+						v = tv.set(a.c.x + a.dx * o, 0.004, a.c.z + a.dz * o);
+					} else v = a.p;
+					apos[i * 3] = v.x;
+					apos[i * 3 + 1] = v.y;
+					apos[i * 3 + 2] = v.z;
+				}
+				ag.attributes.position.needsUpdate = true;
+			};
+		}
 		grp.visible = false;
 		scene.add(grp);
 		const a = toW(N, Wl), b = toW(S, E);
 		const bx = (b[0] - a[0]) * EDGE * 1.02, bz = (b[1] - a[1]) * EDGE * 1.02;
+		if (m.lifeMat) gsap.set(m.lifeMat.uniforms.uShow, { value: 0 });
 		m.tile = { grp, tex: gt, rect: new THREE.Vector4(a[0], a[1], b[0], b[1]), hole: new THREE.Vector4(a[0] + bx, a[1] + bz, b[0] - bx, b[1] - bz), mats: [mat, ...grp.children.filter((c) => c.material?.uniforms?.uShow && c !== ground).map((c) => c.material)] };
 		return m.tile;
 	}
@@ -1863,7 +2011,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (m.tileTrees) m.tileTrees.visible = true;
 			U.uHoleK.value = 1;
 		}
-		for (const mt of t.mats) gsap.to(mt.uniforms.uShow, { value: on ? 1 : 0, duration: on ? 1.2 : 0.5 });
+		for (const mt of [...t.mats, ...(m.lifeMat ? [m.lifeMat] : [])]) gsap.to(mt.uniforms.uShow, { value: on ? 1 : 0, duration: on ? 1.2 : 0.5, delay: on && mt === m.lifeMat ? 1.2 : 0 });
 		if (!on)
 			gsap.delayedCall(0.5, () => {
 				if (current === m) return;
@@ -1907,6 +2055,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	camera.position.copy(pose.pos);
 	target.copy(pose.tgt);
 	let tween = null, current = null, phase = 'idle';
+	let walking = false, objBase = null, arrT = 0, walkTween = null;
 	const setPhase = (p) => {
 		phase = p;
 		if (p === 'over') ctrlFrom(camera.position, target);
@@ -2195,6 +2344,9 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			ctxShow(current, false);
 			tileShow(current, false);
 			sunAzRest = SUN_AZ0;
+			objBase = null;
+			walking = false;
+			walkTween?.kill();
 			const via = current ? current.coast.clone().addScaledVector(current.toSea, 18).add(new THREE.Vector3(0, 14, 0)) : undefined;
 			current = null;
 			setPhase('flying');
@@ -2221,8 +2373,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			}
 			sunTo(m.p.mood, instant ? 0 : 3.2);
 			const op = objectPose(m);
+			objBase = null;
 			await camTo(op, instant ? 0 : 3.4, op.via);
 			if (current !== m) return;
+			objBase = { pos: op.pos.clone(), tgt: op.tgt.clone() };
+			arrT = performance.now() / 1000;
 			if (m.ctx) {
 				ctxShow(m, true);
 				tileShow(m, true);
@@ -2234,6 +2389,57 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			setPhase('object');
 		},
 		setPointer(x, y) { pointer.x = x; pointer.y = y; },
+		/** fly low along the real walking route from the complex to the water; onT(0..1) drives the page timer */
+		async walkToSea(onT = () => {}) {
+			const m = current;
+			const L = m?.walkLine;
+			if (!L || walking || phase !== 'object') return false;
+			walking = true;
+			const P = L.P.map((v) => v.clone());
+			const last = P.at(-1), prev = P.at(-2);
+			const seaDir = m.toSea.clone();
+			P.push(last.clone().addScaledVector(seaDir, 0.05).setY(0.004));
+			const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal', 0.3);
+			const EYE = 0.05;
+			if (m.ctx?.walk) gsap.to(m.ctx.walk.material.uniforms.uShow, { value: 0.22, duration: 1.2 });
+			m.ctx?.fan?.children.forEach((r) => gsap.to(r.material.uniforms.uShow, { value: 0, duration: 0.8 }));
+			const at = (k) => curve.getPointAt(Math.min(1, Math.max(0, k)));
+			const p0 = at(0), p1 = at(0.06);
+			const back = p0.clone().sub(p1).setY(0).normalize();
+			await camTo({ pos: p0.clone().addScaledVector(back, 0.12).setY(p0.y + 0.09), tgt: p1.clone().setY(p1.y - 0.01) }, reduce ? 0 : 2);
+			if (!walking) return false;
+			const st = { k: 0 };
+			await new Promise((res) => {
+				walkTween = gsap.to(st, {
+					k: 1,
+					duration: reduce ? 0 : 10,
+					ease: 'sine.inOut',
+					onUpdate() {
+						const p = at(st.k), q = at(Math.min(st.k + 0.12, 0.999));
+						const dir = q.clone().sub(p).setY(0);
+						if (dir.lengthSq() < 1e-8) dir.copy(seaDir);
+						dir.normalize().lerp(seaDir, Math.max(0, st.k - 0.7) / 0.3).normalize(); // turn to face the sea at the end
+						camera.position.copy(p).setY(p.y + EYE + 0.05 * (1 - Math.min(1, st.k * 6)));
+						target.copy(p).addScaledVector(dir, 0.5).setY(p.y + EYE * 0.55);
+						onT(st.k);
+					},
+					onComplete: res
+				});
+			});
+			if (!walking) return false;
+			// at the water's edge: lift the eyes to the sea
+			const end = at(1);
+			await camTo({ pos: end.clone().addScaledVector(seaDir, -0.05).setY(0.035), tgt: end.clone().addScaledVector(seaDir, 1.2).setY(0.03) }, reduce ? 0 : 2.2);
+			await new Promise((r) => setTimeout(r, reduce ? 0 : 2500));
+			if (!walking || current !== m) return false;
+			const op = objectPose(m);
+			await camTo(op, reduce ? 0 : 3, end.clone().addScaledVector(seaDir, -0.3).setY(0.4));
+			walking = false;
+			arrT = performance.now() / 1000;
+			if (m.ctx?.walk) gsap.to(m.ctx.walk.material.uniforms.uShow, { value: 1, duration: 1.2 });
+			m.ctx?.fan?.children.forEach((r) => gsap.to(r.material.uniforms.uShow, { value: 0.55, duration: 1.2 }));
+			return true;
+		},
 		/** object page: show the sun at a real azimuth; play=true runs a sunrise from below the sea horizon */
 		objectSun(azDeg, { play = false } = {}) {
 			if (!current?.ctx) return;
@@ -2406,6 +2612,14 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		updateGulls(dt);
 		updateSea(dt);
 		if (typeof updateCars === 'function') updateCars(dt);
+		if (current?.updateLife && current.tile?.grp.visible) current.updateLife(dt, time);
+		{
+			// map-scale boats are giants next to the detailed tile: keep them out of it
+			const H = U.uHole.value, on = U.uHoleK.value > 0.5;
+			const away = (o) => !on || o.position.x < H.x - 2 || o.position.x > H.z + 2 || o.position.z < H.y - 2 || o.position.z > H.w + 2;
+			for (const y of yachts) y.g.visible = away(y.g);
+			for (const sh of ships) sh.obj.visible = away(sh.obj);
+		}
 		updateLighthouses(time);
 		const story = phase === 'over' && controlsOn && !ctrl.touched && !tween?.isActive();
 		if (story) {
@@ -2421,6 +2635,13 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const right = fwd.cross(camera.up).normalize();
 			look.addScaledVector(right, -0.2 * d * storyShift);
 		}
+		// object page: a slow drift around the complex while the visitor reads
+		if (phase === 'object' && objBase && !walking && !tween?.isActive() && !reduce) {
+			const ang = Math.sin((performance.now() / 1000 - arrT) * 0.06) * 0.18;
+			const o = objBase.pos.clone().sub(objBase.tgt);
+			const c = Math.cos(ang), sn = Math.sin(ang);
+			camera.position.set(objBase.tgt.x + o.x * c - o.z * sn, objBase.pos.y, objBase.tgt.z + o.x * sn + o.z * c);
+		}
 		camera.lookAt(look);
 		// phones: the text sits in the lower half, so lift the picture into the upper part of the screen
 		if (mobile) {
@@ -2430,7 +2651,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (Math.abs(mobLift) > 0.002) camera.setViewOffset(w, h, 0, mobLift * h, w, h);
 			else if (camera.view?.enabled) camera.clearViewOffset();
 		}
-		const nearP = Math.min(6, Math.max(0.05, camera.position.y * 0.12));
+		const nearP = Math.min(6, Math.max(walking ? 0.002 : 0.05, camera.position.y * 0.12));
 		if (Math.abs(nearP - camera.near) > 1e-3) {
 			camera.near = nearP;
 			camera.updateProjectionMatrix();

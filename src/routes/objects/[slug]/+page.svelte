@@ -2,6 +2,7 @@
 	import { stage, sceneRef } from '#lib/stage/state.svelte.js';
 	import { formatDistance } from '#lib/geo/math.js';
 	import LeadForm from '#lib/LeadForm.svelte';
+	import FloorPlan from '#lib/FloorPlan.svelte';
 
 	let { data } = $props();
 	const p = $derived(data.property);
@@ -41,6 +42,13 @@
 	$effect(() => {
 		if (arrived && sun.length && !playing) sceneRef.api?.objectSun(sun[month].az);
 	});
+	let walkT = $state(-1);
+	async function walkToSea() {
+		if (walkT >= 0) return;
+		walkT = 0;
+		await sceneRef.api?.walkToSea((k) => (walkT = k));
+		walkT = -1;
+	}
 	async function playSunrise() {
 		if (playing) return;
 		playing = true;
@@ -89,7 +97,7 @@
 </svelte:head>
 
 <article>
-	<section class="first" class:on={arrived}>
+	<section class="first" class:on={arrived} class:walking={walkT >= 0}>
 		<a class="link-quiet back" href="/">← Всё побережье</a>
 		<div class="head">
 			{#if p.demo}<span class="demo-tag">Демо-объект, данные условные</span>{/if}
@@ -108,7 +116,19 @@
 						</button>
 					{/each}
 				</div>
-				<button class="play-sun" onclick={playSunrise} disabled={playing}>{playing ? 'Солнце встаёт…' : '▶ Смотреть рассвет на макете'}</button>
+				<div class="acts">
+					<button class="play-sun" onclick={playSunrise} disabled={playing || walkT >= 0}>{playing ? 'Солнце встаёт…' : '▶ Смотреть рассвет на макете'}</button>
+					{#if p.ctx?.beach}
+						<button class="play-sun" onclick={walkToSea} disabled={walkT >= 0 || playing}>Пройти до моря · {p.ctx.beach.min} мин</button>
+					{/if}
+				</div>
+			</div>
+		{/if}
+		{#if walkT >= 0 && p.ctx?.beach}
+			<div class="walkhud" aria-live="polite">
+				<b>{Math.floor((walkT * p.ctx.beach.min * 60) / 60)}:{String(Math.floor((walkT * p.ctx.beach.min * 60) % 60)).padStart(2, '0')}</b>
+				<span>{Math.round(walkT * p.ctx.beach.walk)} м из {p.ctx.beach.walk} · пешком до моря</span>
+				<i style:scale="{walkT} 1"></i>
 			</div>
 		{/if}
 		{#if p.media?.view}
@@ -139,6 +159,13 @@
 				</ul>
 			{/if}
 		</section>
+
+		{#if p.plan}
+			<section class="block planb">
+				<h2>Планировка</h2>
+				<FloorPlan plan={p.plan} {photos} onOpen={(i) => (open = i)} />
+			</section>
+		{/if}
 
 		{#if photos.length}
 			<section class="gallery" aria-label="Фотографии">
@@ -270,6 +297,13 @@
 	.first.on .head {
 		opacity: 1;
 		translate: 0 0;
+	}
+	.first.walking .head,
+	.first.walking .sunrise,
+	.first.walking .scroll,
+	.first.walking .view {
+		opacity: 0 !important;
+		transition: opacity 0.6s;
 	}
 	.place {
 		color: var(--accent);
@@ -430,6 +464,51 @@
 	.play-sun:disabled {
 		opacity: 0.6;
 		cursor: default;
+	}
+	.acts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.walkhud {
+		position: fixed;
+		left: 50%;
+		bottom: 36px;
+		translate: -50% 0;
+		z-index: 12;
+		display: grid;
+		justify-items: center;
+		gap: 4px;
+		padding: 12px 22px 14px;
+		background: rgba(3, 9, 13, 0.55);
+		backdrop-filter: blur(8px);
+		border: 1px solid var(--line);
+		text-shadow: 0 1px 10px rgba(0, 0, 0, 0.7);
+		overflow: hidden;
+	}
+	.walkhud b {
+		font-weight: 400;
+		font-size: 34px;
+		font-variant-numeric: tabular-nums;
+		color: #ffd29a;
+	}
+	.walkhud span {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.walkhud i {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 2px;
+		background: #ffd29a;
+		transform-origin: left;
+	}
+	@media (min-width: 761px) {
+		.planb {
+			grid-template-columns: minmax(140px, 260px) minmax(0, 900px);
+		}
 	}
 	.near.walk li {
 		display: flex;
@@ -632,6 +711,11 @@
 		}
 		.months button {
 			width: 24px;
+		}
+		.walkhud {
+			bottom: 92px;
+			width: max-content;
+			max-width: calc(100vw - 2 * var(--gutter));
 		}
 		.sunrise {
 			margin-top: 14px;
