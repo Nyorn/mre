@@ -2,6 +2,7 @@
 	import { stage, sceneRef } from '#lib/stage/state.svelte.js';
 	import { formatDistance } from '#lib/geo/math.js';
 	import LeadForm from '#lib/LeadForm.svelte';
+	import Messengers from '#lib/Messengers.svelte';
 	import FloorPlan from '#lib/FloorPlan.svelte';
 
 	let { data } = $props();
@@ -22,6 +23,7 @@
 		].filter((f) => f[1])
 	);
 	const photos = $derived(p.media?.photos ?? []);
+	const waText = $derived(`Здравствуйте! Интересует «${p.title}» (${p.place}${p.price ? `, ${eur(p.price)}` : ''}). Можно договориться о показе?`);
 	// transfer costs over the price: local tax 2–2.5 % + notary ~1 % + registry 0.1 % (verify with the notary)
 	const round100 = (n) => Math.round(n / 100) * 100;
 	const extra = $derived(p.price ? [round100(p.price * 0.031), round100(p.price * 0.036)] : null);
@@ -300,7 +302,7 @@
 			<h2>Показ или видеозвонок</h2>
 			<div class="leadbox">
 				<p class="lead">Покажем квартиру вживую или по видео и ответим на вопросы по документам. Обычно — в течение рабочего дня.</p>
-				<LeadForm subject={p.title} />
+				<LeadForm subject={p.title} ask={['visit', 'purpose']} waText={waText} />
 			</div>
 		</section>
 	</div>
@@ -327,7 +329,10 @@
 	</div>
 {/if}
 
-<a class="sticky cta" href="#lead"><span>Записаться на показ</span><span class="arr">→</span></a>
+<div class="sticky">
+	<Messengers compact text={waText} where="sticky {p.slug}" />
+	<a class="cta" href="#lead"><span>Записаться на показ</span><span class="arr">→</span></a>
+</div>
 
 <style>
 	.first {
@@ -806,6 +811,9 @@
 		right: var(--gutter);
 		bottom: 20px;
 		z-index: 15;
+		display: flex;
+		align-items: center;
+		gap: 10px;
 	}
 	@media (max-width: 760px) {
 		.first {

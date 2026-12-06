@@ -2,6 +2,8 @@
 	import { stage } from '#lib/stage/state.svelte.js';
 	import { formatDistance } from '#lib/geo/math.js';
 	import LeadForm from '#lib/LeadForm.svelte';
+	import { CONTACTS } from '#lib/contacts.js';
+	import SiteFooter from '#lib/SiteFooter.svelte';
 
 	let { data } = $props();
 	const words = ['Дом', 'у', 'моря.'];
@@ -236,19 +238,14 @@
 			<p class="lead">Город, бюджет, для жизни или для аренды. Ответим по телефону, в WhatsApp или Telegram.</p>
 			<p class="now"><i class:open></i>В Болгарии сейчас {nowBg} · {open ? 'мы на связи' : 'ответим утром, с 9:00'}</p>
 			<ul class="contacts">
-				<li><a href="tel:+359895340006">+359 895 340 006</a></li>
-				<li><a href="tel:+359877580966">+359 877 580 966</a></li>
-				<li><a href="tel:+380930535525">+38 093 053 55 25</a></li>
-				<li><a href="mailto:sales@sea-estate.com">sales@sea-estate.com</a></li>
+				{#each CONTACTS.phones as c}<li><a href="tel:{c.tel}">{c.text}</a></li>{/each}
+				<li><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
 			</ul>
 		</div>
 		<div class="formbox"><LeadForm subject="Главная — подбор" /></div>
 	</section>
 
-	<footer class="foot">
-		<span>© 2026 Sea Estate · Недвижимость у моря · Болгария</span>
-		<span>Фото и видео объектов — реальная съёмка. Сгенерированные изображения подписаны «визуализация».</span>
-	</footer>
+	<SiteFooter />
 </div>
 
 <!-- transitions: one detail per change of light, driven by scroll -->
@@ -1003,16 +1000,6 @@
 		padding: clamp(20px, 3vw, 36px);
 		background: rgba(3, 9, 13, 0.5);
 		backdrop-filter: blur(8px);
-	}
-	.foot {
-		display: flex;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 12px;
-		padding: 28px 0 34px;
-		border-top: 1px solid var(--line);
-		font-size: 12.5px;
-		color: var(--muted);
 	}
 	@media (max-width: 980px) {
 		.svc {

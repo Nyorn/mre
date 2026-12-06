@@ -3,6 +3,8 @@
 	import { page } from '$app/state';
 	import Stage from '#lib/stage/Stage.svelte';
 	import Logo from '#lib/Logo.svelte';
+	import CookieBanner from '#lib/CookieBanner.svelte';
+	import SiteFooter from '#lib/SiteFooter.svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
 
 	let { data, children } = $props();
@@ -55,6 +57,12 @@
 <main id="main">
 	{@render children()}
 </main>
+
+{#if page.url.pathname !== '/'}
+	<div class="sitefoot"><SiteFooter /></div>
+{/if}
+
+<CookieBanner />
 
 <style>
 	.skip-link {
@@ -135,6 +143,15 @@
 	main {
 		position: relative;
 		z-index: 5;
+	}
+	.sitefoot {
+		position: relative;
+		z-index: 5;
+		padding: 0 var(--gutter);
+	}
+	/* object pages keep a sticky CTA bottom-right: leave room under the footer */
+	:global(body:has(.sticky)) .sitefoot {
+		padding-bottom: 84px;
 	}
 	@media (max-width: 760px) {
 		ul {

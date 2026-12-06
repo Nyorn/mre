@@ -1,6 +1,7 @@
 <script>
 	import { stage } from '#lib/stage/state.svelte.js';
 	import LeadForm from '#lib/LeadForm.svelte';
+	import { CONTACTS } from '#lib/contacts.js';
 	$effect(() => {
 		stage.dim = 0.7;
 	});
@@ -19,10 +20,8 @@
 	<p class="lead">Город, бюджет, для жизни или для аренды. Ответим в течение рабочего дня — по телефону, в WhatsApp или Telegram.</p>
 	<div class="form"><LeadForm subject="Страница контактов" /></div>
 	<ul class="contacts">
-		<li><span>Болгария</span><a href="tel:+359895340006">+359 895 340 006</a></li>
-		<li><span>Болгария</span><a href="tel:+359877580966">+359 877 580 966</a></li>
-		<li><span>Украина</span><a href="tel:+380930535525">+38 093 053 55 25</a></li>
-		<li><span>Почта</span><a href="mailto:sales@sea-estate.com">sales@sea-estate.com</a></li>
+		{#each CONTACTS.phones as c}<li><span>{c.label}</span><a href="tel:{c.tel}">{c.text}</a></li>{/each}
+		<li><span>Почта</span><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
 	</ul>
 </article>
 

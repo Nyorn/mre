@@ -1,0 +1,22 @@
+// Contacts in one place. ⚠ whatsapp / telegram are provisional (the sales number from the old site):
+// replace with the real WhatsApp number and Telegram @username when the owner confirms.
+export const CONTACTS = {
+	phones: [
+		{ label: 'Болгария', tel: '+359895340006', text: '+359 895 340 006' },
+		{ label: 'Болгария', tel: '+359877580966', text: '+359 877 580 966' },
+		{ label: 'Украина', tel: '+380930535525', text: '+38 093 053 55 25' }
+	],
+	email: 'sales@sea-estate.com',
+	/** digits only, international format */
+	whatsapp: '359895340006',
+	/** '@username' or null; null falls back to the phone link t.me/+<number> */
+	telegram: null
+};
+
+/** WhatsApp chat with a ready first message */
+export const waLink = (text = '') =>
+	`https://wa.me/${CONTACTS.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+
+/** Telegram has no prefilled text for personal chats: open the chat itself */
+export const tgLink = () =>
+	CONTACTS.telegram ? `https://t.me/${CONTACTS.telegram.replace(/^@/, '')}` : `https://t.me/+${CONTACTS.whatsapp}`;
