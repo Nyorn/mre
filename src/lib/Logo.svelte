@@ -16,7 +16,7 @@
 		</g>
 		<circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3" />
 	</svg>
-	{#if tag}<span class="t"><b>Sea Estate</b><small>Первая линия · Болгария</small></span>{/if}
+	{#if tag}<span class="t"><b>Sea Estate</b><small>Недвижимость у моря · Болгария</small></span>{/if}
 </span>
 
 <style>

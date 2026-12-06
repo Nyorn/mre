@@ -5,6 +5,9 @@
 
 	let { data } = $props();
 	const words = ['Дом', 'у', 'моря.'];
+	const eur = (n) => `${n.toLocaleString('ru-RU')} €`;
+	// the nearest real object proves the "metres, not words" line with its own numbers
+	const proof = $derived([...data.properties].filter((p) => p.ctx?.beach).sort((a, b) => a.sea.meters - b.sea.meters)[0]);
 	let storyEl = $state();
 	/** 0..1: how far the page has scrolled past the story into the info sheet */
 	let past = $state(0);
@@ -73,7 +76,7 @@
 		['Нотариус', 'около 1 %', ''],
 		['Регистрация в Имущественном регистре', '0,1 %', ''],
 		['Переводы и доверенность', '⟦по факту⟧', ''],
-		['Наши услуги', '⟦уточняется⟧', '']
+		['Наши услуги', '0 € для покупателя', 'по объектам из каталога']
 	];
 	const faq = [
 		['Может ли иностранец купить квартиру?', 'Да. Квартиры и дома иностранцы покупают без ограничений, на своё имя.'],
@@ -99,12 +102,12 @@
 </script>
 
 <svelte:head>
-	<title>Sea Estate — недвижимость на первой линии болгарского побережья</title>
-	<meta property="og:title" content="Sea Estate — недвижимость на первой линии болгарского побережья" />
+	<title>Sea Estate — квартиры и дома у моря в Болгарии, расстояние до воды в метрах</title>
+	<meta property="og:title" content="Sea Estate — квартиры и дома у моря в Болгарии" />
 	<meta property="og:description" content="Квартиры и дома у моря в Болгарии: подбор, проверка документов и сопровождение сделки. Расстояние до моря — честно измерено." />
 	<meta
 		name="description"
-		content="Квартиры и дома на первой и второй линии болгарского побережья. Подбор, проверка документов, ЛНЧ и сопровождение сделки до ключей. Расстояние до моря — честно измерено."
+		content="Квартиры и дома у моря в Болгарии: метры до воды и минуты до пляжа у каждого объекта. Подбор, проверка документов, ЛНЧ и сопровождение сделки до ключей."
 	/>
 </svelte:head>
 
@@ -115,7 +118,7 @@
 		{/each}
 	</h1>
 	<p class="sub2">В метрах, а не в словах</p>
-	<p>Квартиры и дома на первой и второй линии болгарского побережья. Подбираем, проверяем документы и ведём сделку до ключей.</p>
+	<p>Квартиры и дома на болгарском побережье. У каждого — метры до воды и минуты до пляжа пешком. Подбираем, проверяем документы и ведём сделку до ключей.</p>
 	<a class="cta hcta" href="#zayavka">Подобрать объект</a>
 </section>
 
@@ -134,11 +137,10 @@
 	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c2" aria-labelledby="c2">
 		<small>Закат · честный метраж</small>
-		<h2 id="c2">Первая линия — когда между вами и морем только пляж</h2>
+		<h2 id="c2">Вместо «первой линии» — метры и минуты</h2>
 		<p>
-			В объявлениях «первой линией» называют всё подряд, иногда и в километре от воды. У нас у каждого объекта указано
-			точное расстояние до берега — меряем по береговой линии на карте. Вторая линия — через дорогу или один ряд домов:
-			дешевле, а море рядом.
+			В объявлениях «первой линией» называют и дом через три улицы. Мы пишем цифры: сколько метров до воды по прямой и
+			сколько минут идти до пляжа по настоящим улицам.{#if proof}{' '}Например, {proof.title[0].toLowerCase() + proof.title.slice(1)} в {proof.place === 'Обзор' ? 'Обзоре' : proof.place}: {formatDistance(proof.sea.meters)} до воды, {proof.ctx.beach.min} минут пешком до пляжа.{/if}
 		</p>
 	</section>
 	<div class="gap" aria-hidden="true"></div>
@@ -154,6 +156,32 @@
 </div>
 
 <div class="more" class:on={past > 0.02}>
+	<section id="obekty" class="blk" aria-labelledby="oh">
+		<small class="k">Объекты</small>
+		<h2 id="oh">Сейчас в продаже</h2>
+		<ul class="cards">
+			{#each data.properties as p (p.slug)}
+				{@const ph = p.media?.photos?.[0]}
+				<li>
+					<a href="/objects/{p.slug}">
+						{#if ph}<img src={ph.src} alt="" width={ph.w} height={ph.h} loading="lazy" decoding="async" />{/if}
+						<span class="pl">{p.place}{#if p.highlights?.includes('Без комиссии для покупателя')}{' '}· без комиссии для покупателя{/if}</span>
+						<b>{p.title}</b>
+						<span class="pr">{p.price ? eur(p.price) : 'Цена по запросу'}{#if p.price && p.area}<em>{p.area} м² · {eur(Math.round(p.price / p.area))} за м²</em>{/if}</span>
+						<span class="sea"><i></i>{formatDistance(p.sea.meters)} до моря{#if p.ctx?.beach}{' '}· {p.ctx.beach.min} мин пешком до пляжа{/if}</span>
+					</a>
+				</li>
+			{/each}
+			<li class="ask">
+				<a href="#zayavka">
+					<b>Не нашли своё?</b>
+					<span>Скажите город, бюджет и зачем покупаете — для жизни или для сдачи. Подберём варианты и пришлём подборку с теми же цифрами.</span>
+					<span class="go">Получить подборку →</span>
+				</a>
+			</li>
+		</ul>
+	</section>
+
 	<section id="uslugi" class="blk" aria-labelledby="sh">
 		<small class="k">Услуги</small>
 		<h2 id="sh">Берём на себя всё, кроме выбора вида из окна</h2>
@@ -218,7 +246,7 @@
 	</section>
 
 	<footer class="foot">
-		<span>© 2026 Sea Estate · Первая линия · Болгария</span>
+		<span>© 2026 Sea Estate · Недвижимость у моря · Болгария</span>
 		<span>Фото и видео объектов — реальная съёмка. Сгенерированные изображения подписаны «визуализация».</span>
 	</footer>
 </div>
@@ -720,6 +748,87 @@
 		line-height: 1.55;
 		color: var(--muted);
 		max-width: 460px;
+	}
+	.cards {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 18px;
+		margin-top: 18px;
+	}
+	.cards a {
+		display: grid;
+		gap: 8px;
+		align-content: start;
+		height: 100%;
+		text-decoration: none;
+		padding: 0 0 18px;
+		border-bottom: 1px solid var(--line);
+		transition: border-color 0.3s;
+	}
+	.cards a:hover {
+		border-color: var(--accent);
+	}
+	.cards img {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 4 / 3;
+		object-fit: cover;
+		margin-bottom: 8px;
+		filter: saturate(0.92);
+		transition: filter 0.4s;
+	}
+	.cards a:hover img {
+		filter: saturate(1.05);
+	}
+	.cards .pl {
+		font-size: 12px;
+		letter-spacing: 0.06em;
+		color: var(--accent);
+	}
+	.cards b {
+		font-weight: 500;
+		font-size: 20px;
+		line-height: 1.2;
+		letter-spacing: -0.015em;
+	}
+	.cards .pr {
+		font-size: 18px;
+		font-variant-numeric: tabular-nums;
+	}
+	.cards .pr em {
+		display: block;
+		font-style: normal;
+		font-size: 13px;
+		color: var(--muted);
+		margin-top: 3px;
+	}
+	.cards .sea {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 13.5px;
+		color: var(--ink);
+	}
+	.cards .sea i {
+		width: 18px;
+		height: 1.5px;
+		background: var(--accent);
+		box-shadow: 0 0 8px var(--accent);
+	}
+	.cards .ask a {
+		border: 1px dashed rgba(236, 239, 232, 0.28);
+		padding: 24px;
+		gap: 14px;
+		align-content: center;
+	}
+	.cards .ask span {
+		font-size: 14.5px;
+		line-height: 1.5;
+		color: var(--muted);
+	}
+	.cards .ask .go {
+		color: var(--accent);
 	}
 	.svc {
 		list-style: none;

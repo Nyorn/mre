@@ -14,7 +14,7 @@
 			['До моря', formatDistance(p.sea.meters), p.ctx?.beach ? `пляж — ${p.ctx.beach.min} мин пешком по улицам` : null],
 			['Цена', price, p.price && p.area ? `${eur(Math.round(p.price / p.area))} за м²` : null],
 			['Площадь', p.area ? `${p.area} м²` : null],
-			['Комнат', p.rooms ? `${p.rooms} · ${p.rooms - 1} спальни` : null],
+			['Комнат', p.rooms ? `${p.rooms} · ${p.rooms - 1} ${p.rooms - 1 === 1 ? 'спальня' : 'спальни'}` : null],
 			['Этаж', p.floor],
 			['Дом сдан', p.year ? `${p.year}` : null],
 			['Поддержка', p.fee ? `${eur(p.fee)} в год` : null],
@@ -22,6 +22,9 @@
 		].filter((f) => f[1])
 	);
 	const photos = $derived(p.media?.photos ?? []);
+	// transfer costs over the price: local tax 2–2.5 % + notary ~1 % + registry 0.1 % (verify with the notary)
+	const round100 = (n) => Math.round(n / 100) * 100;
+	const extra = $derived(p.price ? [round100(p.price * 0.031), round100(p.price * 0.036)] : null);
 	let open = $state(-1);
 	let tourOn = $state(false);
 	function step(d) {
@@ -278,15 +281,27 @@
 
 		<section class="block">
 			<h2>Покупка</h2>
-			<p class="lead">
-				Сколько стоит сделка сверх цены, какие документы нужны и сколько это занимает — по шагам.
-			</p>
+			{#if extra}
+				<p class="lead">
+					Сверх цены — примерно {eur(extra[0])}–{eur(extra[1])}: местный налог, нотариус и регистрация. Точную сумму назовём
+					до задатка.
+				</p>
+			{/if}
+			<ul class="near">
+				<li>Запросим нотариальный акт собственника и справку об обременениях — до того, как вы что-то заплатите</li>
+				{#if p.fee}<li>Проверим, что по таксе поддержки ({eur(p.fee)} в год) нет долгов перед комплексом</li>{/if}
+				<li>Оформим ЛНЧ и банковский счёт, если покупаете из-за рубежа</li>
+				<li>Подпишем у нотариуса лично или по доверенности — приезжать не обязательно</li>
+			</ul>
 			<a class="link-quiet" href="/kak-kupit">Как купить недвижимость в Болгарии →</a>
 		</section>
 
 		<section class="block" id="lead">
-			<h2>Узнать больше</h2>
-			<LeadForm subject={p.title} />
+			<h2>Показ или видеозвонок</h2>
+			<div class="leadbox">
+				<p class="lead">Покажем квартиру вживую или по видео и ответим на вопросы по документам. Обычно — в течение рабочего дня.</p>
+				<LeadForm subject={p.title} />
+			</div>
 		</section>
 	</div>
 </article>
@@ -312,7 +327,7 @@
 	</div>
 {/if}
 
-<a class="sticky cta" href="#lead"><span>Узнать цену и условия</span><span class="arr">→</span></a>
+<a class="sticky cta" href="#lead"><span>Записаться на показ</span><span class="arr">→</span></a>
 
 <style>
 	.first {
@@ -465,6 +480,10 @@
 		font-weight: 400;
 		color: var(--muted);
 		padding-top: 4px;
+	}
+	.leadbox {
+		display: grid;
+		gap: 24px;
 	}
 	.lead {
 		font-size: 20px;

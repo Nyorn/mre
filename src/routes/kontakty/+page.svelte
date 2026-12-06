@@ -18,6 +18,12 @@
 	<h1>Напишите, что ищете</h1>
 	<p class="lead">Город, бюджет, для жизни или для аренды. Ответим в течение рабочего дня — по телефону, в WhatsApp или Telegram.</p>
 	<div class="form"><LeadForm subject="Страница контактов" /></div>
+	<ul class="contacts">
+		<li><span>Болгария</span><a href="tel:+359895340006">+359 895 340 006</a></li>
+		<li><span>Болгария</span><a href="tel:+359877580966">+359 877 580 966</a></li>
+		<li><span>Украина</span><a href="tel:+380930535525">+38 093 053 55 25</a></li>
+		<li><span>Почта</span><a href="mailto:sales@sea-estate.com">sales@sea-estate.com</a></li>
+	</ul>
 </article>
 
 <style>
@@ -45,5 +51,28 @@
 	}
 	.form {
 		margin-top: 24px;
+	}
+	.contacts {
+		list-style: none;
+		border-top: 1px solid var(--line);
+		margin-top: 16px;
+	}
+	.contacts li {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+		padding: 14px 0;
+		border-bottom: 1px solid var(--line);
+		font-size: 17px;
+	}
+	.contacts span {
+		color: var(--muted);
+		font-size: 14px;
+	}
+	.contacts a {
+		text-decoration: none;
+	}
+	.contacts a:hover {
+		color: var(--accent);
 	}
 </style>

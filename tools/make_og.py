@@ -55,8 +55,15 @@ def wrap(d, text, f, maxw):
 
 
 def brand(d):
-    d.text((48, 40), "Sea Estate", font=font(30, "Medium"), fill=INK)
-    d.text((48, 78), "ПЕРВАЯ ЛИНИЯ · БОЛГАРИЯ", font=font(15, "Medium"), fill=MUTED)
+    # brand seal (static/brand/seal-ink.png, rendered from src/lib/Logo.svelte) + wordmark
+    seal = os.path.join(ROOT, "static", "brand", "seal-ink.png")
+    x = 48
+    if os.path.exists(seal) and hasattr(d, "_image"):
+        s = Image.open(seal).convert("RGBA").resize((62, 62), Image.LANCZOS)
+        d._image.paste(s, (48, 36), s)
+        x = 48 + 62 + 16
+    d.text((x, 40), "Sea Estate", font=font(30, "Medium"), fill=INK)
+    d.text((x, 78), "НЕДВИЖИМОСТЬ У МОРЯ · БОЛГАРИЯ", font=font(15, "Medium"), fill=MUTED)
 
 
 def object_card(p, sea_m):
@@ -99,11 +106,11 @@ def home_card():
     d = ImageDraw.Draw(im)
     brand(d)
     ft = font(56, "Medium")
-    lines = ["Недвижимость на первой", "линии болгарского побережья"]
+    lines = ["Дом у моря.", "В метрах, а не в словах"]
     y = H - 64 - 66 * len(lines) - 40
     for i, ln in enumerate(lines):
         d.text((48, y + i * 66), ln, font=ft, fill=INK)
-    d.text((48, H - 84), "Расстояние до моря — честно измерено", font=font(26), fill=ACC)
+    d.text((48, H - 84), "Квартиры и дома на побережье Болгарии · сопровождение сделки", font=font(26), fill=ACC)
     return im
 
 
