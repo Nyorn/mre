@@ -2186,6 +2186,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		tex.colorSpace = THREE.NoColorSpace; // shown as-is: the scene renders in linear-out
 		tex.minFilter = THREE.LinearFilter;
 		tex.generateMipmaps = false;
+		if (pano.type === 'equirect') tex.wrapS = THREE.RepeatWrapping; // no filtering line where the panorama wraps
 		const u = panoMat.uniforms;
 		u.uTex.value = tex;
 		const head = pano.heading != null ? new THREE.Vector3(Math.sin(THREE.MathUtils.degToRad(pano.heading)), 0, -Math.cos(THREE.MathUtils.degToRad(pano.heading))) : v.dir.clone();
