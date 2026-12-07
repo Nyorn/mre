@@ -29,7 +29,7 @@
 </script>
 
 {#if status === 'done'}
-	<p class="done" role="status">Спасибо. Ответим в течение рабочего дня — туда, куда вам удобно.</p>
+	<p class="done" role="status">Спасибо! Ответим в течение рабочего дня.</p>
 {:else}
 	<form name="lead" method="POST" data-netlify="true" netlify-honeypot="company" onsubmit={submit}>
 		<input type="hidden" name="form-name" value="lead" />
@@ -65,14 +65,14 @@
 			<span>{status === 'sending' ? 'Отправляем…' : 'Отправить'}</span><span class="arr">→</span>
 		</button>
 		<p class="legal wide">
-			Отправляя форму, вы соглашаетесь, что мы используем эти данные, чтобы ответить вам. Подробнее — в
+			Отправляя форму, вы соглашаетесь, что мы используем эти данные, чтобы ответить вам. Подробнее в
 			<a href="/konfidencialnost">политике конфиденциальности</a>.
 		</p>
 		{#if status === 'error'}<p class="err" role="alert">Не отправилось. Попробуйте ещё раз или напишите нам напрямую.</p>{/if}
 	</form>
 {/if}
 <div class="alt">
-	<span>Быстрее в мессенджере:</span>
+	<span>Или напишите в мессенджер:</span>
 	<Messengers text={waText || 'Здравствуйте! Интересует недвижимость у моря в Болгарии.'} where={subject} />
 </div>
 

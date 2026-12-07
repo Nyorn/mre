@@ -14,7 +14,7 @@
 	const price = $derived(p.price ? eur(p.price) : 'по запросу');
 	const facts = $derived(
 		[
-			['До моря', formatDistance(p.sea.meters), p.ctx?.beach ? `пляж — ${p.ctx.beach.min} мин пешком ${p.ctx.beach.direct ? 'через комплекс' : 'по улицам'}` : null],
+			['До моря', formatDistance(p.sea.meters), p.ctx?.beach ? `пляж: ${p.ctx.beach.min} мин пешком ${p.ctx.beach.direct ? 'через комплекс' : 'по улицам'}` : null],
 			['Цена', price, p.price && p.area ? `${eur(Math.round(p.price / p.area))} за м²` : null],
 			['Площадь', p.area ? `${p.area} м²` : null],
 			['Комнат', p.rooms ? `${p.rooms} · ${p.rooms - 1} ${p.rooms - 1 === 1 ? 'спальня' : 'спальни'}` : null],
@@ -125,10 +125,10 @@
 <svelte:window bind:scrollY={y} bind:innerHeight={vh} onkeydown={onKey} />
 
 <svelte:head>
-	<title>{p.title} — {formatDistance(p.sea.meters)} до моря · Sea Estate</title>
+	<title>{p.title}, {formatDistance(p.sea.meters)} до моря · Sea Estate</title>
 	<meta name="description" content="{p.title}, {p.place}. {p.area ? `${p.area} м², ` : ''}{price}. {p.line} До моря {formatDistance(p.sea.meters)}." />
 	<meta property="og:type" content="article" />
-	<meta property="og:title" content="{p.title} — {price}, {formatDistance(p.sea.meters)} до моря" />
+	<meta property="og:title" content="{p.title}, {price}, {formatDistance(p.sea.meters)} до моря" />
 	<meta property="og:description" content="{p.place}. {p.line}" />
 	<meta property="og:image" content="https://sea-estate.com/og/{p.slug}.jpg" />
 	<meta property="og:image:width" content="1200" />
@@ -172,7 +172,7 @@
 			</div>
 		{/if}
 		{#if viewOn}
-			<p class="viewnote">Вид с {floorN} этажа {p.viewAz != null ? '' : 'в сторону моря '}— модель по рельефу и застройке OpenStreetMap, не фото. Настоящий вид — в видео ниже.</p>
+			<p class="viewnote">Вид с {floorN} этажа{p.viewAz != null ? '' : ' в сторону моря'}: модель по рельефу и застройке OpenStreetMap, а не фото. Настоящий вид можно посмотреть в видео ниже.</p>
 		{/if}
 		{#if walkT >= 0 && p.ctx?.beach}
 			<div class="walkhud" aria-live="polite">
@@ -197,7 +197,7 @@
 					<div><dt>{k}</dt><dd>{v}{#if sub}<small>{sub}</small>{/if}</dd></div>
 				{/each}
 			</dl>
-			<p class="fine">Расстояния по прямой, посчитаны по береговой линии OpenStreetMap.</p>
+			<p class="fine">Расстояния по прямой, по береговой линии OpenStreetMap.</p>
 		</section>
 
 		<section class="block">
@@ -264,18 +264,18 @@
 			<section class="block">
 				<h2>Рядом пешком</h2>
 				<ul class="near walk">
-					{#if p.ctx.beach?.direct}<li><span>Пляж</span><em>≈ {p.ctx.beach.min} мин через территорию комплекса · {p.ctx.beach.straight} м по прямой; в обход по улицам — {p.ctx.beach.streets.min} мин</em></li>{:else if p.ctx.beach}<li><span>Пляж</span><em>{p.ctx.beach.min} мин · {p.ctx.beach.walk} м по улицам, {p.ctx.beach.straight} м по прямой</em></li>{/if}
+					{#if p.ctx.beach?.direct}<li><span>Пляж</span><em>≈ {p.ctx.beach.min} мин через территорию комплекса · {p.ctx.beach.straight} м по прямой; в обход по улицам {p.ctx.beach.streets.min} мин</em></li>{:else if p.ctx.beach}<li><span>Пляж</span><em>{p.ctx.beach.min} мин · {p.ctx.beach.walk} м по улицам, {p.ctx.beach.straight} м по прямой</em></li>{/if}
 					{#each p.ctx.pois.filter((q) => q.kind !== 'Ресторан') as q}
 						<li><span>{q.kind}</span><em>{q.min} мин · {q.walk < 1000 ? `${Math.round(q.walk / 10) * 10} м` : `${(q.walk / 1000).toFixed(1)} км`}</em></li>
 					{/each}
 					{#if p.ctx.centre}<li><span>{p.ctx.centre.name}</span><em>{p.ctx.centre.min} мин · {(p.ctx.centre.walk / 1000).toFixed(1)} км</em></li>{/if}
 				</ul>
-				<p class="fine">Пешие маршруты по OpenStreetMap. Внутри комплекса свои рестораны и магазины — на карте их нет.{#if p.ctx.beach?.direct}{' '}Проход к пляжу через комплекс на карте не отмечен, время к пляжу — по прямой.{/if}</p>
+				<p class="fine">Пешие маршруты по OpenStreetMap. Рестораны и магазины внутри комплекса на карте не отмечены.{#if p.ctx.beach?.direct}{' '}Прохода к пляжу через комплекс на карте тоже нет, поэтому время до пляжа посчитано по прямой.{/if}</p>
 			</section>
 		{/if}
 
 		<section class="block">
-			<h2>Почему этот</h2>
+			<h2>Чем хорош</h2>
 			<ul class="near">
 				{#each p.highlights as h}<li>{h}</li>{/each}
 			</ul>
@@ -298,10 +298,10 @@
 		<section class="block">
 			<h2>Покупка</h2>
 			<ul class="near">
-				<li>Запросим нотариальный акт собственника и справку об обременениях — до того, как вы что-то заплатите</li>
+				<li>Запросим нотариальный акт собственника и справку об обременениях, прежде чем вы что-то заплатите</li>
 				{#if p.fee}<li>Проверим, что по таксе поддержки ({eur(p.fee)} в год) нет долгов перед комплексом</li>{/if}
 				<li>Оформим ЛНЧ и банковский счёт, если покупаете из-за рубежа</li>
-				<li>Подпишем у нотариуса лично или по доверенности — приезжать не обязательно</li>
+				<li>Подписать у нотариуса можно лично или по доверенности, приезжать необязательно</li>
 			</ul>
 			<a class="link-quiet" href="/kak-kupit">Как купить недвижимость в Болгарии →</a>
 		</section>
@@ -309,7 +309,7 @@
 		<section class="block" id="lead">
 			<h2>Показ или видеозвонок</h2>
 			<div class="leadbox">
-				<p class="lead">Покажем квартиру вживую или по видео и ответим на вопросы по документам. Обычно — в течение рабочего дня.</p>
+				<p class="lead">Покажем квартиру вживую или по видео и ответим на вопросы по документам. Обычно отвечаем в течение рабочего дня.</p>
 				<LeadForm subject={p.title} ask={['visit', 'purpose']} waText={waText} />
 			</div>
 		</section>

@@ -106,11 +106,11 @@ def home_card():
     d = ImageDraw.Draw(im)
     brand(d)
     ft = font(56, "Medium")
-    lines = ["Дом у моря.", "В метрах, а не в словах"]
+    lines = ["Болгарское побережье", "ближе, чем кажется"]
     y = H - 64 - 66 * len(lines) - 40
     for i, ln in enumerate(lines):
         d.text((48, y + i * 66), ln, font=ft, fill=INK)
-    d.text((48, H - 84), "Квартиры и дома на побережье Болгарии · сопровождение сделки", font=font(26), fill=ACC)
+    d.text((48, H - 84), "Квартиры и дома у Чёрного моря · сопровождение сделки", font=font(26), fill=ACC)
     return im
 
 

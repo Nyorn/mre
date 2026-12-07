@@ -10,14 +10,14 @@
 <svelte:head>
 	<title>Связаться · Sea Estate</title>
 	<meta property="og:title" content="Связаться с Sea Estate" />
-	<meta property="og:description" content="Вопрос по объекту или по покупке в Болгарии — ответим в течение рабочего дня." />
-	<meta name="description" content="Вопрос по объекту или по покупке в Болгарии — оставьте контакт, ответим в течение рабочего дня." />
+	<meta property="og:description" content="Вопрос по объекту или по покупке в Болгарии? Ответим в течение рабочего дня." />
+	<meta name="description" content="Вопрос по объекту или по покупке недвижимости в Болгарии? Оставьте контакт, ответим в течение рабочего дня." />
 </svelte:head>
 
 <article class="page">
 	<p class="kicker">Связаться</p>
 	<h1>Напишите, что ищете</h1>
-	<p class="lead">Город, бюджет, для жизни или для аренды. Ответим в течение рабочего дня — по телефону, в WhatsApp или Telegram.</p>
+	<p class="lead">Ответим в течение рабочего дня по телефону, в WhatsApp или Telegram.</p>
 	<div class="form"><LeadForm subject="Страница контактов" /></div>
 	<ul class="contacts">
 		{#each CONTACTS.phones as c}<li><span>{c.label}</span><a href="tel:{c.tel}">{c.text}</a></li>{/each}
