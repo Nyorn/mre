@@ -35,6 +35,8 @@ export const properties = [
 		demo: false,
 		// terrace photo the 3D view dissolves into (now: a still stitched from the owner's video; later a 360° panorama)
 		pano: { src: '/objects/apartament-sunrise-obzor/pano.jpg', type: 'flat', hfov: 46, horizon: 0.44, note: 'кадр из видео владельца' },
+		// owner preview only (/objects/apartament-sunrise-obzor?pano=360): the real frame outpainted to 360° — a visualisation
+		panoConcept: { src: '/objects/apartament-sunrise-obzor/pano360-concept.jpg', type: 'equirect', note: 'визуализация' },
 		title: 'Трёхкомнатный апартамент в Sunrise',
 		place: 'Обзор',
 		type: 'Апартамент',

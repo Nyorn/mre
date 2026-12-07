@@ -2202,11 +2202,45 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		panoMesh.renderOrder = 999;
 		panoMesh.frustumCulled = false;
 		scene.add(panoMesh);
-		v.sway = pano.type === 'equirect' ? 0.5 : 0.14; // a flat photo only covers ~50°: look around it gently
+		v.sway = pano.type === 'equirect' ? 0.35 : 0.14; // a flat photo only covers ~50°: look around it gently
+		if (pano.type === 'equirect') lookAround(v);
 		u.uOp.value = 0;
 		gsap.to(u.uOp, { value: 1, duration: reduce ? 0 : 2.2, delay: reduce ? 0 : 0.4, ease: 'sine.inOut', onStart: () => onPhoto(true) });
 	}
+	// 360° panorama: drag anywhere on the picture (not on controls) to look around
+	let lookOff = null;
+	function lookAround(v) {
+		lookOff?.();
+		let down = null;
+		const skip = (t) => t.closest?.('button,a,input,label,select,textarea,video,.sheet,[role=dialog]');
+		const pd = (e) => {
+			if (!viewing || skip(e.target) || scrollY > innerHeight * 0.5) return;
+			if (e.pointerType === 'mouse') e.preventDefault(); // no text selection while dragging the view
+			down = { x: e.clientX, y: e.clientY };
+		};
+		const pm = (e) => {
+			if (!down || !viewing) return;
+			const dx = e.clientX - down.x, dy = e.clientY - down.y;
+			down = { x: e.clientX, y: e.clientY };
+			if (!viewing.look) viewing.look = { yaw: Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? 0.32), pitch: 0 };
+			viewing.look.yaw -= dx * 0.003;
+			viewing.look.pitch = Math.max(-0.9, Math.min(0.7, viewing.look.pitch - dy * 0.0025));
+		};
+		const pu = () => (down = null);
+		addEventListener('pointerdown', pd);
+		addEventListener('pointermove', pm);
+		addEventListener('pointerup', pu);
+		addEventListener('pointercancel', pu);
+		lookOff = () => {
+			removeEventListener('pointerdown', pd);
+			removeEventListener('pointermove', pm);
+			removeEventListener('pointerup', pu);
+			removeEventListener('pointercancel', pu);
+			lookOff = null;
+		};
+	}
 	function hidePano(now = false) {
+		lookOff?.();
 		if (!panoMesh) return;
 		const mesh = panoMesh;
 		panoMesh = null;
@@ -2883,9 +2917,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			camera.position.set(objBase.tgt.x + o.x * c - o.z * sn, objBase.pos.y, objBase.tgt.z + o.x * sn + o.z * c);
 		}
 		if (viewing && !tween?.isActive()) {
-			const a = Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? 0.32);
+			const lk = viewing.look;
+			const a = lk ? lk.yaw : Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? 0.32);
 			const d = viewing.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-			target.copy(viewing.pos).addScaledVector(d, 0.8).setY(viewing.pos.y - 0.012);
+			target.copy(viewing.pos).addScaledVector(d, 0.8).setY(viewing.pos.y - 0.012 + (lk ? Math.tan(lk.pitch) * 0.8 : 0));
 			camera.position.copy(viewing.pos);
 		}
 		if (current?.groundAt && (phase === 'object' || phase === 'flying')) {

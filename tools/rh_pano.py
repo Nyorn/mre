@@ -1,11 +1,12 @@
-"""Concept 360° panorama from a real terrace photo via RunningHub (FLUX.2 Klein 9B + 360 ERP outpaint LoRA).
+"""Concept 360° panorama from a real terrace photo: FLUX.2 Klein + 360 ERP outpaint LoRA,
+locally (ComfyUI from Stability Matrix, LOCAL=1, models in D:/AIModels/flux2 junctioned into SM) or via RunningHub.
 The real photo is projected onto a 2:1 equirect canvas (green = to fill), the model paints the rest of the sphere.
 Output is a VISUALISATION for showing the owner what a real 360 shot would give — label it as such.
 
 usage: py tools/rh_pano.py <photo> <hfov_deg> <horizon_0..1> <out.jpg> ["extra prompt"] [seed]
 needs RUNNINGHUB_API_KEY in %LOCALAPPDATA%/hermes/.env (read here, never printed)
 """
-import json, math, os, sys, time, urllib.request, uuid
+import json, math, os, sys, time, urllib.parse, urllib.request, urllib.error, uuid
 import numpy as np
 from PIL import Image
 
@@ -14,8 +15,16 @@ extra = sys.argv[5] if len(sys.argv) > 5 else ""
 seed = int(sys.argv[6]) if len(sys.argv) > 6 else 12345
 W, H = 2048, 1024
 
-env = open(os.path.join(os.environ["LOCALAPPDATA"], "hermes", ".env"), encoding="utf-8").read()
-KEY = next(l.split("=", 1)[1].strip().strip('"') for l in env.splitlines() if l.startswith("RUNNINGHUB_API_KEY="))
+LOCAL = bool(os.environ.get("LOCAL"))
+if LOCAL:
+    KEY = None
+    os.environ.setdefault("RH_UNET", "flux2\\flux-2-klein-base-4b-fp8.safetensors")
+    os.environ.setdefault("RH_LORA", "flux2\\flux-2-klein-4B-360-erp-outpaint-lora_V1.safetensors")
+    os.environ.setdefault("RH_CLIP", "flux2\\qwen_3_4b_fp4_flux2.safetensors")
+    os.environ.setdefault("RH_VAE", "flux2\\flux2-vae.safetensors")
+else:
+    env = open(os.path.join(os.environ["LOCALAPPDATA"], "hermes", ".env"), encoding="utf-8").read()
+    KEY = next(l.split("=", 1)[1].strip().strip('"') for l in env.splitlines() if l.startswith("RUNNINGHUB_API_KEY="))
 BASE = "https://www.runninghub.ai"
 
 
@@ -83,11 +92,69 @@ def workflow(img):
     }
 
 
+def comfy_host():
+    for port in (os.environ.get("COMFY_PORT"), "2323", "8188", "8189", "8190"):
+        if not port:
+            continue
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/system_stats", timeout=2)
+            return f"http://127.0.0.1:{port}"
+        except Exception:
+            pass
+    sys.exit("ComfyUI is not running: start it in Stability Matrix")
+
+
+def run_local(ctl):
+    h = comfy_host()
+    b = uuid.uuid4().hex
+    body = (f"--{b}\r\nContent-Disposition: form-data; name=\"overwrite\"\r\n\r\ntrue\r\n"
+            f"--{b}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"pano_control.png\"\r\nContent-Type: image/png\r\n\r\n").encode() + open(ctl, "rb").read() + f"\r\n--{b}--\r\n".encode()
+    up = json.loads(urllib.request.urlopen(urllib.request.Request(h + "/upload/image", data=body, headers={"Content-Type": f"multipart/form-data; boundary={b}"})).read())
+    wf = workflow(up["name"])
+    try:
+        r = json.loads(urllib.request.urlopen(urllib.request.Request(h + "/prompt", data=json.dumps({"prompt": wf}).encode(), headers={"Content-Type": "application/json"})).read())
+    except urllib.error.HTTPError as e:
+        sys.exit("prompt rejected: " + e.read().decode()[:3000])
+    pid = r["prompt_id"]
+    print("prompt", pid)
+    for _ in range(360):
+        time.sleep(5)
+        hist = json.loads(urllib.request.urlopen(h + "/history/" + pid).read()).get(pid)
+        if hist and hist.get("status", {}).get("completed") is not None and (hist["status"]["completed"] or hist["status"].get("status_str") == "error"):
+            break
+    if not hist or not hist["status"].get("completed"):
+        sys.exit("failed: " + json.dumps(hist and hist.get("status"), ensure_ascii=False)[:3000])
+    img = hist["outputs"]["66"]["images"][0]
+    q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img["subfolder"], "type": img["type"]})
+    tmp = out + ".png"
+    urllib.request.urlretrieve(h + "/view?" + q, tmp)
+    Image.open(tmp).convert("RGB").save(out, quality=90)
+    os.remove(tmp)
+    print("saved", out)
+
+
+def free_vram():
+    try:
+        urllib.request.urlopen(urllib.request.Request(comfy_host() + "/free", data=json.dumps({"unload_models": True, "free_memory": True}).encode(), headers={"Content-Type": "application/json"}))
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
     ctl = os.path.splitext(out)[0] + "_control.png"
     control().save(ctl)
     print("control", ctl)
     if os.environ.get("CONTROL_ONLY"):
+        sys.exit()
+    if LOCAL:
+        try:
+            base = out
+            for s_ in (os.environ.get("SEEDS") or str(seed)).split(","):
+                seed, out = int(s_), base.replace(".jpg", f"_{s_}.jpg") if os.environ.get("SEEDS") else base
+                run_local(ctl)
+        finally:
+            if not os.environ.get("KEEP_LOADED"):
+                free_vram()
         sys.exit()
     name = upload(ctl)
     r = post("/task/openapi/create", {"apiKey": KEY, "workflowId": os.environ.get("RH_WF", "1904136902449209346"), "workflow": json.dumps(workflow(name)), "addMetadata": False})

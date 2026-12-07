@@ -1,4 +1,5 @@
 <script>
+	import { onMount } from 'svelte';
 	import { stage, sceneRef } from '#lib/stage/state.svelte.js';
 	import { formatDistance } from '#lib/geo/math.js';
 	import LeadForm from '#lib/LeadForm.svelte';
@@ -69,12 +70,23 @@
 	let viewOn = $state(false);
 	let viewBusy = $state(false);
 	let photoOn = $state(false);
+	// owner preview of a concept 360° panorama: /objects/<slug>?pano=360 (not linked anywhere, labelled as a visualisation)
+	let concept = $state(false);
+	onMount(() => (concept = new URLSearchParams(location.search).get('pano') === '360' && !!p.panoConcept));
+	const panoUse = $derived(concept ? p.panoConcept : (p.pano ?? null));
+	let conceptStarted = false;
+	$effect(() => {
+		if (concept && arrived && stage.ready && !conceptStarted) {
+			conceptStarted = true;
+			setTimeout(() => terrace(true), 1500);
+		}
+	});
 	async function terrace(on) {
 		if (viewBusy) return;
 		viewBusy = true;
 		viewOn = on;
 		if (!on) photoOn = false;
-		const ok = await sceneRef.api?.terraceView(on, { floor: floorN, az: p.viewAz ?? null, pano: p.pano ?? null, onPhoto: (v) => {
+		const ok = await sceneRef.api?.terraceView(on, { floor: floorN, az: p.viewAz ?? null, pano: panoUse, onPhoto: (v) => {
 				photoOn = v && viewOn;
 				// the photo is a daytime shot: bring the model around it to midday so the edges match
 				if (photoOn && (hour === null || hour < 9 || hour > 17)) hour = 13;
@@ -180,7 +192,11 @@
 		{#if viewOn}
 			<p class="viewnote">
 				{#if photoOn}
-					Вид с {floorN} этажа: в центре — настоящее фото с террасы ({p.pano.note}), по краям — модель по рельефу и застройке OpenStreetMap.
+					{#if concept}
+						Визуализация: настоящий кадр с террасы в центре, остальное достроено нейросетью. Так будет выглядеть панорама 360°, снятая с этой террасы. Потяните, чтобы осмотреться.
+					{:else}
+						Вид с {floorN} этажа: в центре — настоящее фото с террасы ({p.pano.note}), по краям — модель по рельефу и застройке OpenStreetMap.
+					{/if}
 				{:else}
 					Вид с {floorN} этажа{p.viewAz != null ? '' : ' в сторону моря'}: модель по рельефу и застройке OpenStreetMap, а не фото.{#if !p.pano} Настоящий вид можно посмотреть в видео ниже.{/if}
 				{/if}
@@ -355,6 +371,9 @@
 </div>
 
 <style>
+	.first.viewing {
+		touch-action: pan-y; /* horizontal swipes turn the 360° view, vertical ones still scroll */
+	}
 	.first {
 		min-height: 100dvh;
 		display: flex;
