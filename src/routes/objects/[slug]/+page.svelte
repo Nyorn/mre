@@ -75,10 +75,15 @@
 	onMount(() => (concept = new URLSearchParams(location.search).get('pano') === '360' && !!p.panoConcept));
 	const panoUse = $derived(concept ? p.panoConcept : (p.pano ?? null));
 	let conceptStarted = false;
+	// fetch the terrace photo/panorama as soon as the page has arrived, so the dissolve never waits on the network
+	$effect(() => {
+		if (arrived && stage.ready && panoUse) sceneRef.api?.preloadPano?.(panoUse);
+	});
 	$effect(() => {
 		if (concept && arrived && stage.ready && !conceptStarted) {
 			conceptStarted = true;
-			setTimeout(() => terrace(true), 1500);
+			// wait for the detailed relief to settle, then take the owner up to the terrace
+			Promise.resolve(sceneRef.api?.detailReady?.()).then(() => setTimeout(() => terrace(true), 600));
 		}
 	});
 	async function terrace(on) {

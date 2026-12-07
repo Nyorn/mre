@@ -2097,7 +2097,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (m.tileTrees) m.tileTrees.visible = true;
 			U.uHoleK.value = 1;
 		}
-		for (const mt of [...t.mats, ...(m.lifeMat ? [m.lifeMat] : [])]) gsap.to(mt.uniforms.uShow, { value: on ? 1 : 0, duration: on ? 1.2 : 0.5, delay: on && mt === m.lifeMat ? 1.2 : 0 });
+		for (const mt of [...t.mats, ...(m.lifeMat ? [m.lifeMat] : [])]) gsap.to(mt.uniforms.uShow, { value: on ? 1 : 0, duration: on ? 1.6 : 0.5, ease: 'sine.inOut', delay: on && mt === m.lifeMat ? 1.2 : 0 });
 		if (!on)
 			gsap.delayedCall(0.5, () => {
 				if (current === m) return;
@@ -2161,7 +2161,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
 		fragmentShader: `uniform sampler2D uTex; uniform float uOp,uTanH,uTanV,uHor,uEq; uniform vec3 uEye,uFwd,uRight; varying vec3 vW;
 			void main(){
-				vec3 d=normalize(vW-uEye);
+				vec3 d=normalize(vW-cameraPosition);
 				float f=dot(d,uFwd), r=dot(d,uRight);
 				vec2 uv; float a=1.;
 				if(uEq>.5){
@@ -2181,7 +2181,24 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		depthWrite: false,
 		side: THREE.BackSide
 	});
-	function showPano(tex, pano, v, onPhoto) {
+	const panoCache = new Map();
+	function panoSrc(pano) {
+		return pano.srcM && (mobile || renderer.capabilities.maxTextureSize < 8192) ? pano.srcM : pano.src;
+	}
+	function loadPano(pano) {
+		const src = panoSrc(pano);
+		if (!panoCache.has(src))
+			panoCache.set(src, new THREE.TextureLoader().loadAsync(src).then((t) => {
+				t.colorSpace = THREE.NoColorSpace;
+				t.minFilter = THREE.LinearFilter;
+				t.generateMipmaps = false;
+				if (pano.type === 'equirect') t.wrapS = THREE.RepeatWrapping;
+				renderer.initTexture(t); // upload now, not on the first frame it shows (no hitch mid-dissolve)
+				return t;
+			}).catch(() => null));
+		return panoCache.get(src);
+	}
+	function showPano(tex, pano, v, onPhoto, early = false) {
 		hidePano(true);
 		tex.colorSpace = THREE.NoColorSpace; // shown as-is: the scene renders in linear-out
 		tex.minFilter = THREE.LinearFilter;
@@ -2202,11 +2219,16 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		panoMesh.position.copy(v.pos);
 		panoMesh.renderOrder = 999;
 		panoMesh.frustumCulled = false;
+		panoMesh.onBeforeRender = function (r, sc, cam) {
+			this.position.copy(cam.position);
+			this.updateMatrixWorld();
+		};
 		scene.add(panoMesh);
 		v.sway = pano.type === 'equirect' ? 0.35 : 0.14; // a flat photo only covers ~50°: look around it gently
 		if (pano.type === 'equirect') lookAround(v);
 		u.uOp.value = 0;
-		gsap.to(u.uOp, { value: 1, duration: reduce ? 0 : 2.2, delay: reduce ? 0 : 0.4, ease: 'sine.inOut', onStart: () => onPhoto(true) });
+		// in flight: quick first veil (hides the crude ground-level model), slow settle; after landing: gentle dissolve
+		gsap.to(u.uOp, { value: 1, duration: reduce ? 0 : early ? 2.8 : 2.2, delay: reduce || early ? 0 : 0.4, ease: early ? 'power2.out' : 'sine.inOut', onStart: () => onPhoto(true) });
 	}
 	// 360° panorama: drag anywhere on the picture (not on controls) to look around
 	let lookOff = null;
@@ -2573,7 +2595,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			sunTo(m.p.mood, instant ? 0 : 3.2);
 			const op = objectPose(m);
 			objBase = null;
+			// the detailed relief tile fades in while the camera is still descending, so the landing is already detailed
+			const early = m.ctx && !instant ? gsap.delayedCall(3.4 * 0.5, () => current === m && tileShow(m, true)) : null;
 			await camTo(op, instant ? 0 : 3.4, op.via);
+			early?.kill();
 			if (current !== m) return;
 			objBase = { pos: op.pos.clone(), tgt: op.tgt.clone() };
 			arrT = performance.now() / 1000;
@@ -2639,6 +2664,17 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (m.ctx?.fan) gsap.to(m.ctx.fan.children[0].material.uniforms.uShow, { value: 0.45, duration: 1.2 });
 			return true;
 		},
+		/** start downloading (and GPU-uploading) a terrace photo/panorama ahead of the terrace flight */
+		preloadPano(pano) {
+			if (pano) loadPano(pano);
+		},
+		/** resolves once the current object's detailed relief is loaded and faded in */
+		async detailReady() {
+			const m = current;
+			if (!m?.ctx) return;
+			await loadTile(m);
+			await new Promise((r) => setTimeout(r, 1700));
+		},
 		/** object page: put the eye on the apartment's terrace (floor height, facing azDeg or the sea); off flies back */
 		async terraceView(on, { floor = 2, az = null, pano = null, onPhoto = () => {} } = {}) {
 			const m = current;
@@ -2681,12 +2717,23 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			viewing = { pos: p.clone(), dir, t: 0 };
 			gsap.to(U.uOutl, { value: 0, duration: 0.8 });
 			if (m.ctx?.grp) gsap.delayedCall(0.8, () => viewing && (m.ctx.grp.visible = false));
-			const texP = pano ? new THREE.TextureLoader().loadAsync(pano.src).catch(() => null) : null;
-			await camTo({ pos: p, tgt: p.clone().addScaledVector(dir, 0.8).setY(eye - 0.012) }, reduce ? 0 : 3.2, p.clone().lerp(camera.position, 0.5).setY(Math.max(camera.position.y, eye) + 0.05));
+			const texP = pano ? loadPano(pano) : null;
+			// if the photo is already loaded, start dissolving into it once the camera is close to the eye point
+			let shown = false, ready = null;
+			const v0 = viewing;
+			texP?.then((t) => (ready = t));
+			const FLY = reduce ? 0 : 3.2;
+			const near = gsap.delayedCall(FLY * 0.48, () => {
+				if (shown || viewing !== v0 || !ready) return;
+				shown = true;
+				showPano(ready, pano, viewing, onPhoto, true);
+			});
+			await camTo({ pos: p, tgt: p.clone().addScaledVector(dir, 0.8).setY(eye - 0.012) }, FLY, p.clone().lerp(camera.position, 0.5).setY(Math.max(camera.position.y, eye) + 0.05));
+			near.kill();
 			if (viewing) viewing.t = performance.now() / 1000;
-			if (texP && viewing) {
+			if (texP && viewing && !shown) {
 				const tex = await texP;
-				if (tex && viewing) showPano(tex, pano, viewing, onPhoto);
+				if (tex && viewing === v0) showPano(tex, pano, viewing, onPhoto);
 			}
 			return true;
 		},
