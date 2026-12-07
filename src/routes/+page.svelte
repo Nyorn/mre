@@ -285,7 +285,7 @@
 
 <nav class="day" class:on={stage.phase === 'over' && stage.webgl && !stage.explore && past < 0.3} aria-label="Время суток на макете">
 	{#each DAY as d, i}
-		<button class:act={i === active} onclick={() => jump(d.at)}>
+		<button class:act={i === active} aria-pressed={i === active} aria-label="{d.name}, {d.time}" onclick={() => jump(d.at)}>
 			<i></i><span>{d.name}</span><b>{d.time}</b>
 		</button>
 	{/each}

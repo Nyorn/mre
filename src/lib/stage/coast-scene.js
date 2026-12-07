@@ -175,6 +175,22 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mobile, powerPreference: 'high-performance' });
 	renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 1.75));
 	renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+	// prod: no synchronous shader-log reads (they stall the main thread on every program link)
+	renderer.debug.checkShaderErrors = !!import.meta.env?.DEV;
+	// lay a PlaneGeometry flat (same as rotateX(-PI/2)) with a typed-array loop: rotateX on the 350k-vertex
+	// terrain went through Vector3/Matrix4 per vertex and cost ~0.5 s of main thread on a desktop
+	const flat = (g) => {
+		const p = g.attributes.position.array, n = g.attributes.normal.array;
+		for (let i = 0; i < p.length; i += 3) {
+			const y = p[i + 1];
+			p[i + 1] = p[i + 2];
+			p[i + 2] = -y;
+			const ny = n[i + 1];
+			n[i + 1] = n[i + 2];
+			n[i + 2] = -ny;
+		}
+		return g;
+	};
 	const scene = new THREE.Scene();
 	const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 4000);
 	const target = new THREE.Vector3();
@@ -375,11 +391,9 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
           gl_FragColor=vec4(tone(fogged(c,vW,.0029)),cov);
         }`
 		});
-	const tg = new THREE.PlaneGeometry(KW, KH, mobile ? 300 : 480, mobile ? 450 : 720);
-	tg.rotateX(-Math.PI / 2);
+	const tg = flat(new THREE.PlaneGeometry(KW, KH, mobile ? 300 : 480, mobile ? 450 : 720));
 	scene.add(new THREE.Mesh(tg, terrainMat(false)));
-	const sg = new THREE.PlaneGeometry(KW * 9, KH * 9, 90, 90);
-	sg.rotateX(-Math.PI / 2);
+	const sg = flat(new THREE.PlaneGeometry(KW * 9, KH * 9, 90, 90));
 	const skirt = new THREE.Mesh(sg, terrainMat(true));
 	skirt.position.y = -0.01;
 	scene.add(skirt);
@@ -1306,17 +1320,19 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				const dv = new DataView(buf), n = Math.floor(buf.byteLength / 8);
 				const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 				const mesh = new THREE.InstancedMesh(box, modelMat('BLDG'), n);
-				const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+				const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
 				const HB = 1.25 / 1000; // building heights: metres -> world, exaggerated like a model
 				for (let i = 0; i < n; i++) {
 					const o = i * 8;
 					const u = dv.getUint16(o, true) / 65535, v = dv.getUint16(o + 2, true) / 65535;
 					const w = dv.getUint8(o + 4) / 1000, d = dv.getUint8(o + 5) / 1000;
 					const ang = (dv.getUint8(o + 6) / 255) * Math.PI, h = Math.max(4, dv.getUint8(o + 7));
-					ps.set((u - 0.5) * KW, heightLin(u, v) + 0.045, (v - 0.5) * KH);
-					q.setFromAxisAngle(up, ang);
-					sc.set(w, h * HB + 0.006, d);
-					mesh.setMatrixAt(i, m4.compose(ps, q, sc));
+					// rotation about Y + scale + translation written straight into the instance buffer (66k boxes)
+					const c = Math.cos(ang), sn = Math.sin(ang), hy = h * HB + 0.006, e = mesh.instanceMatrix.array, j = i * 16;
+					e[j] = c * w; e[j + 1] = 0; e[j + 2] = -sn * w; e[j + 3] = 0;
+					e[j + 4] = 0; e[j + 5] = hy; e[j + 6] = 0; e[j + 7] = 0;
+					e[j + 8] = sn * d; e[j + 9] = 0; e[j + 10] = c * d; e[j + 11] = 0;
+					e[j + 12] = (u - 0.5) * KW; e[j + 13] = heightLin(u, v) + 0.045; e[j + 14] = (v - 0.5) * KH; e[j + 15] = 1;
 				}
 				mesh.frustumCulled = false;
 				scene.add(mesh);
@@ -1324,10 +1340,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				for (const m of marks) {
 					if (!m.ctx?.poly) continue;
 					const ids = [];
+					const e = mesh.instanceMatrix.array;
 					for (let i = 0; i < n; i++) {
-						mesh.getMatrixAt(i, m4);
-						ps.setFromMatrixPosition(m4);
-						if (Math.abs(ps.x - m.pos.x) < 1 && Math.abs(ps.z - m.pos.z) < 1 && inPoly(ps.x, ps.z, m.ctx.poly)) ids.push(i);
+						const x = e[i * 16 + 12], z = e[i * 16 + 14];
+						if (Math.abs(x - m.pos.x) < 1 && Math.abs(z - m.pos.z) < 1 && inPoly(x, z, m.ctx.poly)) ids.push(i);
 					}
 					if (!ids.length) continue;
 					const hl = new THREE.InstancedMesh(box, modelMat('BLDG', { HILITE: 1 }), ids.length);
@@ -2894,6 +2910,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	}
 	resize();
 	addEventListener('resize', resize);
+	// compile all programs in parallel (KHR_parallel_shader_compile) while the loader still shows,
+	// instead of a multi-second freeze on the first frame
+	try {
+		await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 8000))]);
+	} catch {}
 	gsap.ticker.add(tick);
 	return api;
 }

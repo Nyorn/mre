@@ -194,7 +194,7 @@
 		<section class="facts" aria-label="Главное">
 			<dl>
 				{#each facts as [k, v, sub]}
-					<div><dt>{k}</dt><dd>{v}</dd>{#if sub}<small>{sub}</small>{/if}</div>
+					<div><dt>{k}</dt><dd>{v}{#if sub}<small>{sub}</small>{/if}</dd></div>
 				{/each}
 			</dl>
 			<p class="fine">Расстояния по прямой, посчитаны по береговой линии OpenStreetMap.</p>
@@ -671,6 +671,7 @@
 	dl small {
 		display: block;
 		margin-top: 2px;
+		font-variant-numeric: normal;
 		font-size: 12px;
 		color: var(--muted);
 	}
