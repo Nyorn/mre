@@ -2153,6 +2153,68 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	target.copy(pose.tgt);
 	let tween = null, current = null, phase = 'idle';
 	let walking = false, objBase = null, arrT = 0, walkTween = null, viewing = null;
+	// ---- real photo over the terrace view: the model dissolves into the owner's photo ----
+	// pano = { src, type: 'flat' | 'equirect', hfov (deg, flat), horizon (0..1 from top, flat), heading (deg from north | null = view dir) }
+	let panoMesh = null;
+	const panoMat = new THREE.ShaderMaterial({
+		uniforms: { uTex: { value: null }, uOp: { value: 0 }, uEye: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uTanH: { value: 0.4 }, uTanV: { value: 0.7 }, uHor: { value: 0.5 }, uEq: { value: 0 } },
+		vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+		fragmentShader: `uniform sampler2D uTex; uniform float uOp,uTanH,uTanV,uHor,uEq; uniform vec3 uEye,uFwd,uRight; varying vec3 vW;
+			void main(){
+				vec3 d=normalize(vW-uEye);
+				float f=dot(d,uFwd), r=dot(d,uRight);
+				vec2 uv; float a=1.;
+				if(uEq>.5){
+					uv=vec2(atan(r,f)/6.2831853+.5, asin(clamp(d.y,-1.,1.))/3.1415927+.5);
+				}else{
+					if(f<=.05) discard;
+					float x=(r/f)/uTanH, y=(d.y/length(vec2(f,r)))/uTanV;
+					uv=vec2(x*.5+.5, (1.-uHor)+y*.5);
+					// soft frame: the photo melts into the model at its edges
+					a=smoothstep(1.,.72,abs(x))*smoothstep(0.,.14,uv.y)*smoothstep(1.,.86,uv.y);
+				}
+				if(a*uOp<.003) discard;
+				gl_FragColor=vec4(texture2D(uTex,uv).rgb*.92, a*uOp);
+			}`,
+		transparent: true,
+		depthTest: false,
+		depthWrite: false,
+		side: THREE.BackSide
+	});
+	function showPano(tex, pano, v, onPhoto) {
+		hidePano(true);
+		tex.colorSpace = THREE.NoColorSpace; // shown as-is: the scene renders in linear-out
+		tex.minFilter = THREE.LinearFilter;
+		tex.generateMipmaps = false;
+		const u = panoMat.uniforms;
+		u.uTex.value = tex;
+		const head = pano.heading != null ? new THREE.Vector3(Math.sin(THREE.MathUtils.degToRad(pano.heading)), 0, -Math.cos(THREE.MathUtils.degToRad(pano.heading))) : v.dir.clone();
+		u.uFwd.value.copy(head).normalize();
+		u.uRight.value.crossVectors(u.uFwd.value, new THREE.Vector3(0, 1, 0)).normalize();
+		u.uEq.value = pano.type === 'equirect' ? 1 : 0;
+		const th = Math.tan(THREE.MathUtils.degToRad((pano.hfov ?? 50) / 2));
+		u.uTanH.value = th;
+		u.uTanV.value = th * (tex.image.height / tex.image.width);
+		u.uHor.value = pano.horizon ?? 0.5;
+		u.uEye.value.copy(v.pos);
+		panoMesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 48, 24), panoMat);
+		panoMesh.position.copy(v.pos);
+		panoMesh.renderOrder = 999;
+		panoMesh.frustumCulled = false;
+		scene.add(panoMesh);
+		v.sway = pano.type === 'equirect' ? 0.5 : 0.14; // a flat photo only covers ~50°: look around it gently
+		u.uOp.value = 0;
+		gsap.to(u.uOp, { value: 1, duration: reduce ? 0 : 2.2, delay: reduce ? 0 : 0.4, ease: 'sine.inOut', onStart: () => onPhoto(true) });
+	}
+	function hidePano(now = false) {
+		if (!panoMesh) return;
+		const mesh = panoMesh;
+		panoMesh = null;
+		gsap.killTweensOf(panoMat.uniforms.uOp);
+		const done = () => { scene.remove(mesh); mesh.geometry.dispose(); };
+		if (now) done();
+		else gsap.to(panoMat.uniforms.uOp, { value: 0, duration: 0.6, onComplete: () => (panoMesh ? null : done()) });
+	}
 	const setPhase = (p) => {
 		phase = p;
 		if (p === 'over') ctrlFrom(camera.position, target);
@@ -2443,6 +2505,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			sunAzRest = SUN_AZ0;
 			objBase = null;
 			walking = false;
+			hidePano(true);
 			viewing = null;
 			for (const mk of marks) if (mk.ctx?.grp) mk.ctx.grp.visible = true;
 			walkTween?.kill();
@@ -2457,6 +2520,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const m = marks.find((x) => x.slug === slug);
 			if (!m) return;
 			hideTape();
+			hidePano(true);
 			viewing = null;
 			if (current && current !== m) {
 				ctxShow(current, false);
@@ -2541,11 +2605,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			return true;
 		},
 		/** object page: put the eye on the apartment's terrace (floor height, facing azDeg or the sea); off flies back */
-		async terraceView(on, { floor = 2, az = null } = {}) {
+		async terraceView(on, { floor = 2, az = null, pano = null, onPhoto = () => {} } = {}) {
 			const m = current;
 			if (!m?.bldAt || walking || phase !== 'object') return false;
 			if (!on) {
 				if (!viewing) return false;
+				hidePano();
 				viewing = null;
 				if (m.ctx?.grp) m.ctx.grp.visible = true;
 				gsap.to(U.uOutl, { value: 0.1, duration: 1.2 });
@@ -2581,8 +2646,13 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			viewing = { pos: p.clone(), dir, t: 0 };
 			gsap.to(U.uOutl, { value: 0, duration: 0.8 });
 			if (m.ctx?.grp) gsap.delayedCall(0.8, () => viewing && (m.ctx.grp.visible = false));
+			const texP = pano ? new THREE.TextureLoader().loadAsync(pano.src).catch(() => null) : null;
 			await camTo({ pos: p, tgt: p.clone().addScaledVector(dir, 0.8).setY(eye - 0.012) }, reduce ? 0 : 3.2, p.clone().lerp(camera.position, 0.5).setY(Math.max(camera.position.y, eye) + 0.05));
 			if (viewing) viewing.t = performance.now() / 1000;
+			if (texP && viewing) {
+				const tex = await texP;
+				if (tex && viewing) showPano(tex, pano, viewing, onPhoto);
+			}
 			return true;
 		},
 		/** object page: sun at a real azimuth (deg from north) and elevation (deg), e.g. the hour slider */
@@ -2813,7 +2883,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			camera.position.set(objBase.tgt.x + o.x * c - o.z * sn, objBase.pos.y, objBase.tgt.z + o.x * sn + o.z * c);
 		}
 		if (viewing && !tween?.isActive()) {
-			const a = Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * 0.32;
+			const a = Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? 0.32);
 			const d = viewing.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
 			target.copy(viewing.pos).addScaledVector(d, 0.8).setY(viewing.pos.y - 0.012);
 			camera.position.copy(viewing.pos);

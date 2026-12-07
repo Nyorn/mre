@@ -68,11 +68,17 @@
 	const floorN = $derived(parseInt(p.floor) || 2);
 	let viewOn = $state(false);
 	let viewBusy = $state(false);
+	let photoOn = $state(false);
 	async function terrace(on) {
 		if (viewBusy) return;
 		viewBusy = true;
 		viewOn = on;
-		const ok = await sceneRef.api?.terraceView(on, { floor: floorN, az: p.viewAz ?? null });
+		if (!on) photoOn = false;
+		const ok = await sceneRef.api?.terraceView(on, { floor: floorN, az: p.viewAz ?? null, pano: p.pano ?? null, onPhoto: (v) => {
+				photoOn = v && viewOn;
+				// the photo is a daytime shot: bring the model around it to midday so the edges match
+				if (photoOn && (hour === null || hour < 9 || hour > 17)) hour = 13;
+			} });
 		if (on && ok === false) viewOn = false;
 		viewBusy = false;
 	}
@@ -172,7 +178,13 @@
 			</div>
 		{/if}
 		{#if viewOn}
-			<p class="viewnote">Вид с {floorN} этажа{p.viewAz != null ? '' : ' в сторону моря'}: модель по рельефу и застройке OpenStreetMap, а не фото. Настоящий вид можно посмотреть в видео ниже.</p>
+			<p class="viewnote">
+				{#if photoOn}
+					Вид с {floorN} этажа: в центре — настоящее фото с террасы ({p.pano.note}), по краям — модель по рельефу и застройке OpenStreetMap.
+				{:else}
+					Вид с {floorN} этажа{p.viewAz != null ? '' : ' в сторону моря'}: модель по рельефу и застройке OpenStreetMap, а не фото.{#if !p.pano} Настоящий вид можно посмотреть в видео ниже.{/if}
+				{/if}
+			</p>
 		{/if}
 		{#if walkT >= 0 && p.ctx?.beach}
 			<div class="walkhud" aria-live="polite">
