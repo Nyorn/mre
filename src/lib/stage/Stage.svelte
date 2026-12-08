@@ -62,6 +62,16 @@
 		if (k[0] === '-') el.style.setProperty(k, v);
 		else el.style[k] = v;
 	}
+	// page text marked data-avoid (titles, controls) keeps map labels from sitting under it
+	let avoid = [], avoidN = 0;
+	function readAvoid() {
+		avoid = [];
+		for (const e of document.querySelectorAll('[data-avoid]')) {
+			const r = e.getBoundingClientRect();
+			if (r.width && r.bottom > 0 && r.top < innerHeight) avoid.push({ l: r.left - 14, r: r.right + 14, t: r.top - 10, b: r.bottom + 10 });
+		}
+	}
+	const covered = (x, y, hw = 30) => avoid.some((r) => x + hw > r.l && x - hw < r.r && y > r.t && y < r.b);
 	function layoutPins(frame) {
 		if (!pinsEl) return;
 		const els = pinsEl.children;
@@ -91,6 +101,7 @@
 	let n = 0;
 	function onFrame(frame) {
 		if (import.meta.env.DEV) window.__frame = frame;
+		if (avoidN++ % 12 === 0) readAvoid(); // read at the start of the frame, before any label writes
 		if (showPins) layoutPins(frame);
 		if (compassEl) compassEl.style.setProperty('--az', `${180 - (frame.view.az * 180) / Math.PI}deg`);
 		if (cardEl && hover >= 0) {
@@ -113,7 +124,7 @@
 				}
 				const hw = el.__w / 2 + 8; // cached: reading offsetWidth here forced a layout per label per frame
 				const clash = showPins && lastPlaced.some((r) => !(f.x + hw < r.l || f.x - hw > r.r || f.y + 10 < r.t || f.y - 10 > r.b + 8));
-				css(el, 'visibility', f.vis && !clash ? 'visible' : 'hidden');
+				css(el, 'visibility', f.vis && !clash && !covered(f.x, f.y, hw) ? 'visible' : 'hidden');
 			}
 		}
 		if (tapeEl) {
@@ -142,7 +153,7 @@
 			L.forEach((l, i) => {
 				const el = ctxEl.children[i];
 				css(el, 'transform', `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`);
-				css(el, 'opacity', l.vis ? '' : '0');
+				css(el, 'opacity', l.vis && !covered(l.x, l.y, 40) ? '' : '0');
 			});
 		}
 		if (horizonEl && stage.phase === 'intro') css(horizonEl, 'top', `${Math.round(frame.horizonY)}px`);

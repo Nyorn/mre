@@ -1,10 +1,18 @@
 <script>
 	import { consent, initConsent, choose } from '#lib/consent.svelte.js';
 	import { onMount } from 'svelte';
+	import { stage } from '#lib/stage/state.svelte.js';
 	onMount(initConsent);
+	// not over the loader / the 3D reveal: ask a couple of seconds after the scene is up
+	let late = $state(false);
+	$effect(() => {
+		if (!stage.ready || late) return;
+		const t = setTimeout(() => (late = true), stage.webgl ? 2600 : 300);
+		return () => clearTimeout(t);
+	});
 </script>
 
-{#if consent.open}
+{#if consent.open && late}
 	<div class="cb" role="dialog" aria-live="polite" aria-label="Настройки cookies">
 		<p>
 			Необходимые cookies нужны, чтобы сайт работал. Статистику (Google, Matomo) включаем только с вашего согласия — она

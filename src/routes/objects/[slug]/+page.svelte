@@ -167,7 +167,7 @@
 <article>
 	<section class="first" class:on={arrived} class:walking={walkT >= 0} class:viewing={viewOn}>
 		<a class="link-quiet back" href="/">← Всё побережье</a>
-		<div class="head">
+		<div class="head" data-avoid>
 			{#if p.demo}<span class="demo-tag">Демо-объект, данные условные</span>{/if}
 			<p class="place">{p.place}</p>
 			<h1>{p.title}</h1>
@@ -175,7 +175,7 @@
 			{#if p.price}<p class="price">{price}{#if p.area}<span> · {p.area} м²</span>{/if}</p>{/if}
 		</div>
 		{#if sun.length}
-			<div class="sunrise" aria-label="Рассвет с террасы">
+			<div class="sunrise" aria-label="Рассвет с террасы" data-avoid>
 				<p class="sr-h">Рассвет из моря · <b>{sun[month].time}</b> <span>{sun[month].m}, азимут {Math.round(sun[month].az)}° {compass(sun[month].az)}</span></p>
 				<div class="months" role="radiogroup" aria-label="Месяц">
 					{#each sun as s, i}

@@ -114,7 +114,7 @@
 </svelte:head>
 
 <section class="hero" class:on={heroOn || (stage.explore && scrolled < 0.08)} class:aside={stage.explore} style:--base={stage.phase === 'intro' ? '0.9s' : '0.05s'} aria-labelledby="h">
-	<h1 id="h">
+	<h1 id="h" data-avoid={heroOn ? '' : undefined}>
 		{#each words as w, i}
 			<span class="w" style:--i={i}><span>{w}</span></span>{' '}
 		{/each}
