@@ -3,11 +3,11 @@
 	import { onMount } from 'svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
 	onMount(initConsent);
-	// not over the loader / the 3D reveal: ask a couple of seconds after the scene is up
+	// not over the loader / the 3D reveal: ask as the curtain lifts
 	let late = $state(false);
 	$effect(() => {
 		if (!stage.ready || late) return;
-		const t = setTimeout(() => (late = true), stage.webgl ? 2600 : 300);
+		const t = setTimeout(() => (late = true), stage.webgl ? 900 : 300);
 		return () => clearTimeout(t);
 	});
 </script>
@@ -15,8 +15,7 @@
 {#if consent.open && late}
 	<div class="cb" role="dialog" aria-live="polite" aria-label="Настройки cookies">
 		<p>
-			Необходимые cookies нужны, чтобы сайт работал. Статистику (Google, Matomo) включаем только с вашего согласия — она
-			помогает понять, что читают и где неудобно. <a href="/konfidencialnost#cookies">Подробнее</a>
+			Статистику (Google, Matomo) включаем только с вашего согласия, необходимые cookies — всегда. <a href="/konfidencialnost#cookies">Подробнее</a>
 		</p>
 		<div class="b">
 			<button class="pri" onclick={() => choose('all')}>Принять всё</button>
