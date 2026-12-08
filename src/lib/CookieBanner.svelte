@@ -13,7 +13,7 @@
 </script>
 
 {#if consent.open && late}
-	<div class="cb" role="dialog" aria-live="polite" aria-label="Настройки cookies">
+	<div class="cb" data-avoid role="dialog" aria-live="polite" aria-label="Настройки cookies">
 		<p>
 			Статистику (Google, Matomo) включаем только с вашего согласия, необходимые cookies — всегда. <a href="/konfidencialnost#cookies">Подробнее</a>
 		</p>
@@ -65,6 +65,20 @@
 	}
 	button:hover {
 		border-color: var(--accent);
+	}
+	/* desktop: bottom centre, clear of the page controls on the left and the CTA/video on the right */
+	@media (min-width: 1260px) {
+		.cb {
+			left: 50%;
+			bottom: 16px;
+			translate: -50% 0;
+			width: clamp(400px, calc(100vw - 860px), 500px);
+			gap: 10px;
+			padding: 14px 18px;
+		}
+		button {
+			padding: 8px 14px;
+		}
 	}
 	@media (max-width: 760px) {
 		.cb {

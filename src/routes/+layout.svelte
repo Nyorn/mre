@@ -6,6 +6,9 @@
 	import CookieBanner from '#lib/CookieBanner.svelte';
 	import SiteFooter from '#lib/SiteFooter.svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
+	import { onMount } from 'svelte';
+	import { trackContactLinks } from '#lib/track.js';
+	onMount(trackContactLinks);
 
 	let { data, children } = $props();
 	let y = $state(0);

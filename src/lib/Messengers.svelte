@@ -1,8 +1,9 @@
 <script>
 	import { waLink, tgLink } from '#lib/contacts.js';
+	import { track as tr } from '#lib/track.js';
 	/** text: first WhatsApp message; compact: round icons only */
 	let { text = 'Здравствуйте! Интересует недвижимость у моря в Болгарии.', compact = false, where = '' } = $props();
-	const track = (ch) => window.dataLayer?.push({ event: 'messenger_click', channel: ch, where });
+	const track = (ch) => tr('messenger_click', { channel: ch, where: where || location.pathname });
 </script>
 
 <span class="ms" class:compact>

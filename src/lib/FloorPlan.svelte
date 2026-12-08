@@ -1,6 +1,10 @@
 <script>
 	// Isometric apartment scheme: rooms as soft tiles, hover/tap shows that room's photos.
+	import { trackOnce } from '#lib/track.js';
 	let { plan, photos = [], onOpen = () => {} } = $props();
+	$effect(() => {
+		if (act) trackOnce('plan_use', { object: location.pathname.split('/')[2] || '' });
+	});
 	let act = $state(null);
 	const R = $derived(plan.rooms);
 	const box = $derived.by(() => {

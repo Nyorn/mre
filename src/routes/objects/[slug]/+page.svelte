@@ -7,6 +7,7 @@
 	import FloorPlan from '#lib/FloorPlan.svelte';
 	import BuyCosts from '#lib/BuyCosts.svelte';
 	import Climate from '#lib/Climate.svelte';
+	import { track, trackOnce } from '#lib/track.js';
 
 	let { data } = $props();
 	const p = $derived(data.property);
@@ -29,6 +30,9 @@
 	const waText = $derived(`Здравствуйте! Интересует «${p.title}» (${p.place}${p.price ? `, ${eur(p.price)}` : ''}). Можно договориться о показе?`);
 	// transfer costs over the price: local tax 2–2.5 % + notary ~1 % + registry 0.1 % (verify with the notary)
 	let open = $state(-1);
+	$effect(() => {
+		if (open >= 0) trackOnce('photos_open', { object: p.slug });
+	});
 	let tourOn = $state(false);
 	function step(d) {
 		open = (open + d + photos.length) % photos.length;
@@ -91,6 +95,7 @@
 	});
 	async function terrace(on) {
 		if (viewBusy) return;
+		if (on && !concept) track('terrace_view', { object: p.slug });
 		viewBusy = true;
 		viewOn = on;
 		if (!on) photoOn = false;
@@ -105,12 +110,14 @@
 	let walkT = $state(-1);
 	async function walkToSea() {
 		if (walkT >= 0) return;
+		track('walk_to_sea', { object: p.slug });
 		walkT = 0;
 		await sceneRef.api?.walkToSea((k) => (walkT = k));
 		walkT = -1;
 	}
 	async function playSunrise() {
 		if (playing) return;
+		track('sunrise_play', { object: p.slug });
 		hour = null;
 		playing = true;
 		await sceneRef.api?.objectSun(sun[month].az, { play: true });
@@ -278,7 +285,7 @@
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video src={p.media.tour.src} poster={p.media.tour.poster} controls autoplay playsinline></video>
 					{:else}
-						<button class="play" onclick={() => (tourOn = true)} style:background-image="url({p.media.tour.poster})">
+						<button class="play" onclick={() => ((tourOn = true), track('tour_play', { object: p.slug }))} style:background-image="url({p.media.tour.poster})">
 							<span>▶ Смотреть обход квартиры{#if p.media.tour.dur} · {Math.floor(p.media.tour.dur / 60)}:{String(p.media.tour.dur % 60).padStart(2, '0')}{/if}</span>
 						</button>
 					{/if}

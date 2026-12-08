@@ -1,6 +1,7 @@
 <script>
 	// One-off costs on top of the price + yearly costs; the visitor can try his own (negotiated) price.
 	import { buyCosts } from '#lib/data/costs.js';
+	import { trackOnce } from '#lib/track.js';
 	let { price, place, fee = null, commission = 0 } = $props();
 	let mine = $state(null);
 	const P = $derived(mine ?? price);
@@ -22,6 +23,7 @@
 				oninput={(e) => {
 					const v = +e.currentTarget.value;
 					mine = v >= 1000 ? v : null;
+					trackOnce('calc_use', { object: location.pathname.split('/')[2] || '' });
 				}}
 				aria-label="Цена сделки, евро"
 			/> €

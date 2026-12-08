@@ -2,6 +2,7 @@
 	// Netlify Forms: the static HTML contains the form, Netlify picks it up at deploy.
 	// Every field name must exist in every prerendered copy, so groups not shown go in as hidden empties.
 	import Messengers from '#lib/Messengers.svelte';
+	import { track, trackOnce } from '#lib/track.js';
 	/** ask: which chip groups to show — purpose, budget, visit */
 	let { subject = 'Общий вопрос', ask = ['purpose', 'budget'], waText = '' } = $props();
 	let status = $state('idle'); // idle | sending | done | error
@@ -20,7 +21,7 @@
 			const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
 			if (!r.ok) throw new Error(String(r.status));
 			status = 'done';
-			window.dataLayer?.push({ event: 'lead_submit', subject });
+			track('lead_submit', { subject, where: location.pathname });
 			form.reset();
 		} catch {
 			status = 'error';
@@ -31,7 +32,7 @@
 {#if status === 'done'}
 	<p class="done" role="status">Спасибо! Ответим в течение рабочего дня.</p>
 {:else}
-	<form name="lead" method="POST" data-netlify="true" netlify-honeypot="company" onsubmit={submit}>
+	<form name="lead" method="POST" data-netlify="true" netlify-honeypot="company" onsubmit={submit} onfocusin={() => trackOnce('lead_start', { subject })}>
 		<input type="hidden" name="form-name" value="lead" />
 		<input type="hidden" name="subject" value={subject} />
 		<p class="visually-hidden"><label>Не заполняйте: <input name="company" tabindex="-1" autocomplete="off" /></label></p>
