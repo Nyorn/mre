@@ -112,7 +112,14 @@ vec3 fogged(vec3 c, vec3 wpos, float k){
 export async function createCoastScene({ canvas, properties, reduce = false, mobile = false, onFrame, onPhase, onInteract, onProgress = () => {} }) {
 	// geo.json is revalidated every load; its version stamp busts the long-cached images
 	// give the browser the main thread between build stages: many short tasks instead of one multi-second freeze
-	const yieldT = () => new Promise((r) => (globalThis.scheduler?.yield ? globalThis.scheduler.yield().then(r) : setTimeout(r, 0)));
+	let __yt = performance.now();
+	const yieldT = () => {
+		if (import.meta.env.DEV) {
+			const t = performance.now();
+			(globalThis.__ysegs ??= []).push([Math.round(t - __yt), (new Error().stack.split('\n')[2] || '').replace(/.*coast-scene\.js[^:]*:/, '').replace(/\)$/, '')]);
+		}
+		return new Promise((r) => (globalThis.scheduler?.yield ? globalThis.scheduler.yield().then(r) : setTimeout(r, 0))).then(() => (__yt = performance.now()));
+	};
 	// images decode off the main thread (decode()) and download in parallel
 	const imgP = (src, soft = false) =>
 		new Promise((res, rej) => {
@@ -122,30 +129,80 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			i.onerror = () => (soft ? res(null) : rej(new Error(src)));
 			i.src = src;
 		});
+	// data images: decoded off-thread from the Blob twice — as stored (pixel reads) and pre-flipped (GPU texture, flipY=false).
+	// From an <img>, drawImage/texImage2D decode on the main thread (hundreds of ms on phones for the 2048×3046 land use).
+	// pixels are read back in a worker (OffscreenCanvas): a 2048×3046 getImageData costs ~0.7 s on a phone main thread
+	let pxWorker = null, pxSeq = 0;
+	const pxJobs = new Map();
+	const workerPixels = (blob) => {
+		if (typeof OffscreenCanvas === 'undefined' || typeof Worker === 'undefined') return Promise.reject();
+		if (!pxWorker) {
+			const code = `onmessage=async(e)=>{const{id,blob}=e.data;try{const b=await createImageBitmap(blob,{colorSpaceConversion:'none',premultiplyAlpha:'none'});const c=new OffscreenCanvas(b.width,b.height);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(b,0,0);const d=x.getImageData(0,0,b.width,b.height).data;postMessage({id,w:b.width,h:b.height,buf:d.buffer},[d.buffer]);}catch(err){postMessage({id,err:String(err)})}}`;
+			pxWorker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+			pxWorker.onmessage = (e) => {
+				const j = pxJobs.get(e.data.id);
+				pxJobs.delete(e.data.id);
+				if (e.data.err) j.rej(new Error(e.data.err));
+				else j.res({ width: e.data.w, height: e.data.h, data: new Uint8ClampedArray(e.data.buf) });
+			};
+		}
+		const id = ++pxSeq;
+		return new Promise((res, rej) => {
+			pxJobs.set(id, { res, rej });
+			pxWorker.postMessage({ id, blob });
+		});
+	};
+	const canvasPixels = (im) => {
+		const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }).getContext('2d', { willReadFrequently: true });
+		c.drawImage(im, 0, 0);
+		return c.getImageData(0, 0, im.width, im.height).data;
+	};
+	// -> { width, height, data (RGBA bytes as stored), texSrc (pre-flipped bitmap, or the <img> as a fallback) }
+	const bmpPair = (src, soft = false) =>
+		fetch(src)
+			.then((r) => (r.ok ? r.blob() : Promise.reject(new Error(src))))
+			.then((b) =>
+				Promise.all([
+					workerPixels(b).catch(() => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }).then((bm) => ({ width: bm.width, height: bm.height, data: canvasPixels(bm) }))),
+					createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: 'flipY' })
+				])
+			)
+			.then(([px, tex]) => ({ ...px, texSrc: tex, flipped: true }))
+			.catch(() =>
+				imgP(src, soft).then((im) => (im ? { width: im.width, height: im.height, data: canvasPixels(im), texSrc: im, flipped: false } : null))
+			);
+	const texFrom = (im) => {
+		const t = new THREE.Texture(im?.texSrc || undefined);
+		if (im?.flipped) t.flipY = false;
+		return t;
+	};
 	const wavesP = imgP('/geo/waves.png', true);
 	const geo = await fetch('/geo/geo.json', { cache: 'no-cache' }).then((r) => r.json());
 	const ver = geo.meta.v ? `?v=${geo.meta.v}` : '';
-	const luP = geo.meta.landuse ? imgP('/geo/landuse.png' + ver, true) : Promise.resolve(null);
+	const luP = geo.meta.landuse ? bmpPair('/geo/landuse.png' + ver, true) : Promise.resolve(null);
 	let builtRes;
 	const built = new Promise((r) => (builtRes = r)); // async loaders wait for the whole scene graph to exist
 	let bldDone = null;
 	const bldP = geo.meta.buildings ? fetch('/geo/buildings.bin' + ver).then((r) => r.arrayBuffer()) : null;
 	onProgress(0.25);
-	const img = await imgP('/geo/terrain.png' + ver);
+	const img = await bmpPair('/geo/terrain.png' + ver);
 	onProgress(0.6);
 	const M = geo.meta;
 	const KW = M.km[0], KH = M.km[1];
 	const BOT = 13, EXD = 22; // model base depth, bathymetry exaggeration
 	const luImg = await luP;
+	let luPx = null; // read back once, used by the town lights and the model layer
+	const luPixels = () => {
+		if (luPx) return luPx;
+		return (luPx = luImg.data);
+	};
 	const wavesImg = await wavesP;
+	__yt = performance.now();
 	const proj = projection(M);
 	const COMMON = glsl(mobile ? 3 : 5);
 
 	// ---------- coordinates ----------
-	const cv = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
-	const cx = cv.getContext('2d', { willReadFrequently: true });
-	cx.drawImage(img, 0, 0);
-	const px = cx.getImageData(0, 0, img.width, img.height).data;
+	const px = img.data;
 	const heightUV = (u, v) => {
 		const x = Math.min(img.width - 1, Math.max(0, Math.round(u * (img.width - 1))));
 		const y = Math.min(img.height - 1, Math.max(0, Math.round(v * (img.height - 1))));
@@ -287,7 +344,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	scene.add(skyMesh);
 
 	// terrain
-	const tex = new THREE.Texture(img);
+	const tex = texFrom(img);
 	tex.generateMipmaps = false;
 	tex.minFilter = tex.magFilter = THREE.LinearFilter;
 	tex.needsUpdate = true;
@@ -297,7 +354,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		uKM: { value: new THREE.Vector2(KW, KH) },
 		uLand: { value: (M.landMax / 1000) * EX }
 	});
-	const luTex = new THREE.Texture(luImg || undefined);
+	const luTex = texFrom(luImg);
 	if (luImg) {
 		luTex.minFilter = THREE.LinearMipmapLinearFilter;
 		luTex.magFilter = THREE.LinearFilter;
@@ -966,10 +1023,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		let rnd = 7;
 		const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
 		if (luImg) {
-			const lc = Object.assign(document.createElement('canvas'), { width: luImg.width, height: luImg.height });
-			const lx = lc.getContext('2d', { willReadFrequently: true });
-			lx.drawImage(luImg, 0, 0);
-			const ld = lx.getImageData(0, 0, luImg.width, luImg.height).data;
+			const ld = luPixels();
 			const want = mobile ? 2600 : 6500;
 			for (let k = 0; k < 400000 && seed.length < want; k++) {
 				const u = 0.25 + rand() * 0.75, v = rand();
@@ -1386,10 +1440,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			.catch(() => {});
 	}
 	if (luImg) {
-		const lc = Object.assign(document.createElement('canvas'), { width: luImg.width, height: luImg.height });
-		const lx = lc.getContext('2d', { willReadFrequently: true });
-		lx.drawImage(luImg, 0, 0);
-		const ld = lx.getImageData(0, 0, luImg.width, luImg.height).data;
+		const ld = luPixels();
 		const luAt = (u, v) => ld[(Math.round(v * (luImg.height - 1)) * luImg.width + Math.round(u * (luImg.width - 1))) * 4];
 		const isLand = (u, v) => px[(Math.round(v * (img.height - 1)) * img.width + Math.round(u * (img.width - 1))) * 4 + 2] > 170;
 		const WANT = mobile ? 9000 : 42000;
@@ -1788,20 +1839,29 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		if (m.tile !== undefined) return m.tile;
 		m.tile = null;
 		const base = `/objects/${m.slug}/tile/`;
-		let meta, gImg, hImg;
+		let meta, gBlob, hImg;
 		try {
-			[meta, gImg, hImg] = await Promise.all([
+			[meta, gBlob, hImg] = await Promise.all([
 				fetch(base + 'tile.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status))),
-				loadImg(base + 'ground.webp'),
+				fetch(base + 'ground.webp').then((r) => (r.ok ? r.blob() : Promise.reject(r.status))),
 				loadImg(base + 'height.png')
 			]);
 		} catch {
 			return null;
 		}
-		// off-thread: a small copy for tree scattering, and the texture itself (phones get 2048²)
-		const gSmallP = createImageBitmap(gImg, { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' }).catch(() => gImg);
-		const GT = mobile ? Math.min(2048, gImg.width) : gImg.width;
-		const gBmpP = createImageBitmap(gImg, { resizeWidth: GT, resizeHeight: GT, resizeQuality: 'high', imageOrientation: 'flipY' }).catch(() => null);
+		// decoded from the Blob, so off the main thread (from an <img> createImageBitmap decodes synchronously):
+		// the texture (phones get 2048²) and a small copy for tree scattering
+		const small = { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' };
+		let gBmp = null, gSmall;
+		try {
+			[gBmp, gSmall] = await Promise.all([
+				createImageBitmap(gBlob, { imageOrientation: 'flipY', ...(mobile ? { resizeWidth: 2048, resizeHeight: 2048, resizeQuality: 'high' } : {}) }),
+				createImageBitmap(gBlob, small)
+			]);
+		} catch {
+			gBmp = null;
+			gSmall = await loadImg(base + 'ground.webp'); // no createImageBitmap options: plain image for both uses
+		}
 		await yieldT();
 		const [S, N, Wl, E] = meta.bbox;
 		const hc = Object.assign(document.createElement('canvas'), { width: hImg.width, height: hImg.height }).getContext('2d', { willReadFrequently: true });
@@ -1851,11 +1911,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		gg.setAttribute('edge', new THREE.BufferAttribute(edge, 1));
 		gg.setIndex(idx);
 		gg.computeVertexNormals();
-		const gBmp = await gBmpP;
-		const gt = new THREE.Texture(gBmp || gImg);
+		const gt = new THREE.Texture(gBmp || gSmall);
 		if (gBmp) gt.flipY = false; // already flipped while decoding
 		gt.anisotropy = renderer.capabilities.getMaxAnisotropy();
 		gt.needsUpdate = true;
+		renderer.initTexture(gt); // upload in its own task, not in the frame the tile appears
+		await yieldT();
 		const mat = tileMat.clone();
 		mat.uniforms = { ...U, uGround: { value: gt }, uShow: { value: 0 } };
 		mat.side = THREE.DoubleSide;
@@ -1919,7 +1980,6 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			grp.add(bmesh);
 		}
 		await yieldT();
-		const gSmall = await gSmallP;
 		// trees: OSM trees + felt crowns scattered over woods, parks and lawns read from the ground texture
 		{
 			const gc = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }).getContext('2d', { willReadFrequently: true });
@@ -3104,6 +3164,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	addEventListener('resize', resize);
 	builtRes();
 	await yieldT();
+	// upload the big data textures one per task now, instead of all inside the first frame
+	for (const t of [U.uMap?.value, U.uLU?.value, U.uWN?.value]) {
+		if (!t?.image) continue;
+		renderer.initTexture(t);
+		await yieldT();
+	}
 	// buildings join the scene before the shader warm-up (their own task, not part of the build freeze)
 	if (bldDone) await Promise.race([bldDone, new Promise((r) => setTimeout(r, 4000))]);
 	await yieldT();
