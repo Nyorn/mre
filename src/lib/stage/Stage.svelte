@@ -54,12 +54,20 @@
 	const showSkip = $derived(stage.phase === 'intro' || stage.phase === 'turn');
 	const slugFromPath = (p) => (p.startsWith('/objects/') ? p.slice(9).replace(/[/]$/, '') : null);
 
+	// per-frame label writes: only touch the DOM when a value actually changes (no style recalcs at 60 fps for nothing)
+	function css(el, k, v) {
+		const c = (el.__css ??= {});
+		if (c[k] === v) return;
+		c[k] = v;
+		if (k[0] === '-') el.style.setProperty(k, v);
+		else el.style[k] = v;
+	}
 	function layoutPins(frame) {
 		if (!pinsEl) return;
 		const els = pinsEl.children;
 		const order = groups.map((g, i) => i).filter((i) => frame.pins[groups[i].idx]?.vis).sort((a, b) => frame.pins[groups[b].idx].y - frame.pins[groups[a].idx].y);
 		const placed = (lastPlaced = []);
-		for (let i = 0; i < els.length; i++) els[i].style.visibility = 'hidden';
+		const shown = new Set();
 		for (const i of order) {
 			const f = frame.pins[groups[i].idx], el = els[i];
 			if (!el) continue;
@@ -70,10 +78,12 @@
 			while (hit(f.y - h - lift) && lift < 400) lift += h + 4;
 			const top = f.y - h - lift;
 			placed.push({ l: f.x - w / 2 - 6, r: f.x + w / 2 + 6, t: top - 2, b: top + h + 2 });
-			el.style.transform = `translate(${f.x}px, ${f.y}px)`;
-			el.style.setProperty('--lift', `${lift}px`);
-			el.style.visibility = 'visible';
+			css(el, 'transform', `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px)`);
+			css(el, '--lift', `${lift}px`);
+			css(el, 'visibility', 'visible');
+			shown.add(i);
 		}
+		for (let i = 0; i < els.length; i++) if (!shown.has(i)) css(els[i], 'visibility', 'hidden');
 	}
 
 	let lastPlaced = [];
@@ -91,24 +101,24 @@
 			const placed = [];
 			for (let i = 0; i < frame.towns.length; i++) {
 				const f = frame.towns[i], el = townsEl.children[i];
-				el.style.transform = `translate(${f.x}px, ${f.y}px)`;
+				css(el, 'transform', `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px)`);
 				const range = f.tier <= 1 ? 1e9 : f.tier === 2 ? 430 : 260;
 				const pinned = pinPlaces.has(f.name);
 				const w2 = (el.__w || (el.__w = el.offsetWidth)) / 2 + 6;
 				const overlap = placed.some((r) => Math.abs(r.x - f.x) < r.w + w2 && Math.abs(r.y - f.y) < 16);
 				if (f.vis && f.d < range && !pinned && !overlap) placed.push({ x: f.x, y: f.y, w: w2 });
 				else {
-					el.style.visibility = 'hidden';
+					css(el, 'visibility', 'hidden');
 					continue;
 				}
-				const hw = el.offsetWidth / 2 + 8;
+				const hw = el.__w / 2 + 8; // cached: reading offsetWidth here forced a layout per label per frame
 				const clash = showPins && lastPlaced.some((r) => !(f.x + hw < r.l || f.x - hw > r.r || f.y + 10 < r.t || f.y - 10 > r.b + 8));
-				el.style.visibility = f.vis && !clash ? 'visible' : 'hidden';
+				css(el, 'visibility', f.vis && !clash ? 'visible' : 'hidden');
 			}
 		}
 		if (tapeEl) {
-			tapeEl.style.transform = `translate(${frame.tape.x}px, ${frame.tape.y}px)`;
-			tapeEl.style.opacity = frame.tape.vis ? '1' : '0';
+			css(tapeEl, 'transform', `translate(${frame.tape.x.toFixed(1)}px, ${frame.tape.y.toFixed(1)}px)`);
+			css(tapeEl, 'opacity', frame.tape.vis ? '1' : '0');
 		}
 		if (ctxEl) {
 			const L = stage.phase === 'object' ? frame.ctx : [];
@@ -131,14 +141,15 @@
 			}
 			L.forEach((l, i) => {
 				const el = ctxEl.children[i];
-				el.style.transform = `translate(${l.x}px, ${l.y}px)`;
-				el.style.opacity = l.vis ? '' : '0';
+				css(el, 'transform', `translate(${l.x.toFixed(1)}px, ${l.y.toFixed(1)}px)`);
+				css(el, 'opacity', l.vis ? '' : '0');
 			});
 		}
-		if (horizonEl) horizonEl.style.top = `${frame.horizonY}px`;
+		if (horizonEl && stage.phase === 'intro') css(horizonEl, 'top', `${Math.round(frame.horizonY)}px`);
 		if (coordsEl && n++ % 6 === 0) {
 			const [la, lo] = frame.latlon;
-			coordsEl.textContent = `${la.toFixed(2)}° N · ${lo.toFixed(2)}° E`;
+			const t = `${la.toFixed(2)}° N · ${lo.toFixed(2)}° E`;
+			if (coordsEl.textContent !== t) coordsEl.textContent = t;
 		}
 	}
 

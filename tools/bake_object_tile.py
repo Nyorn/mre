@@ -1,7 +1,7 @@
 # Usage: py tools/bake_object_tile.py <slug> <lat> <lon> [half_km=1.5]
 # Detailed ground around an object -> static/objects/<slug>/tile/:
 #   height.png  16-bit-in-RG terrain heights (metres*10, Terrarium z14 DEM ~7 m), B = land mask
-#   ground.png  2048² land-cover texture painted from OSM (sand, grass, woods, roads, paths, pools, parking), alpha = land
+#   ground.webp 2048² land-cover texture painted from OSM (sand, grass, woods, roads, paths, pools, parking), alpha = land
 #   tile.json   bbox + building footprints with heights + tree points
 import io, json, math, os, sys, urllib.parse, urllib.request
 from PIL import Image, ImageDraw, ImageFilter
@@ -186,7 +186,7 @@ for e in els:
                 trees.append([round(g[i]["lat"] + (g[i + 1]["lat"] - g[i]["lat"]) * k / n, 6), round(g[i]["lon"] + (g[i + 1]["lon"] - g[i]["lon"]) * k / n, 6)])
 
 img.putalpha(land.filter(ImageFilter.GaussianBlur(1.5)))
-img.save(os.path.join(OUT, "ground.png"), optimize=True)
+img.save(os.path.join(OUT, "ground.webp"), quality=88, alpha_quality=100, method=6)  # alpha (land mask) stays lossless
 
 
 # heights: decimetres + 1000 m offset into R*256+G; B = land

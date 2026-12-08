@@ -72,6 +72,9 @@
 	let photoOn = $state(false);
 	// owner preview of a concept 360° panorama: /objects/<slug>?pano=360 (not linked anywhere, labelled as a visualisation)
 	let concept = $state(false);
+	// the side clip is hidden on phones (display:none still downloads an autoplay video): mount it only on wide screens, after arrival
+	let wide = $state(false);
+	onMount(() => (wide = !matchMedia('(max-width: 760px)').matches));
 	onMount(() => (concept = new URLSearchParams(location.search).get('pano') === '360' && !!p.panoConcept));
 	const panoUse = $derived(concept ? p.panoConcept : (p.pano ?? null));
 	let conceptStarted = false;
@@ -216,7 +219,11 @@
 		{/if}
 		{#if p.media?.view}
 			<figure class="view">
-				<video src={p.media.view.src} poster={p.media.view.poster} autoplay muted loop playsinline preload="metadata"></video>
+				{#if wide && arrived}
+					<video src={p.media.view.src} poster={p.media.view.poster} autoplay muted loop playsinline preload="metadata"></video>
+				{:else}
+					<img class="vposter" src={p.media.view.poster} alt="" loading="lazy" />
+				{/if}
 				<figcaption>Вид с террасы · реальная съёмка</figcaption>
 			</figure>
 		{/if}
@@ -691,7 +698,8 @@
 		opacity: 1;
 		translate: 0 0;
 	}
-	.view video {
+	.view video,
+	.view .vposter {
 		width: 100%;
 		aspect-ratio: 9 / 13;
 		object-fit: cover;

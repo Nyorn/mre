@@ -111,27 +111,33 @@ vec3 fogged(vec3 c, vec3 wpos, float k){
 
 export async function createCoastScene({ canvas, properties, reduce = false, mobile = false, onFrame, onPhase, onInteract, onProgress = () => {} }) {
 	// geo.json is revalidated every load; its version stamp busts the long-cached images
+	// give the browser the main thread between build stages: many short tasks instead of one multi-second freeze
+	const yieldT = () => new Promise((r) => (globalThis.scheduler?.yield ? globalThis.scheduler.yield().then(r) : setTimeout(r, 0)));
+	// images decode off the main thread (decode()) and download in parallel
+	const imgP = (src, soft = false) =>
+		new Promise((res, rej) => {
+			const i = new Image();
+			i.decoding = 'async';
+			i.onload = () => i.decode().then(() => res(i), () => res(i));
+			i.onerror = () => (soft ? res(null) : rej(new Error(src)));
+			i.src = src;
+		});
+	const wavesP = imgP('/geo/waves.png', true);
 	const geo = await fetch('/geo/geo.json', { cache: 'no-cache' }).then((r) => r.json());
 	const ver = geo.meta.v ? `?v=${geo.meta.v}` : '';
+	const luP = geo.meta.landuse ? imgP('/geo/landuse.png' + ver, true) : Promise.resolve(null);
+	let builtRes;
+	const built = new Promise((r) => (builtRes = r)); // async loaders wait for the whole scene graph to exist
+	let bldDone = null;
+	const bldP = geo.meta.buildings ? fetch('/geo/buildings.bin' + ver).then((r) => r.arrayBuffer()) : null;
 	onProgress(0.25);
-	const img = await new Promise((res, rej) => {
-		const i = new Image();
-		i.onload = () => res(i);
-		i.onerror = rej;
-		i.src = '/geo/terrain.png' + ver;
-	});
+	const img = await imgP('/geo/terrain.png' + ver);
 	onProgress(0.6);
 	const M = geo.meta;
 	const KW = M.km[0], KH = M.km[1];
 	const BOT = 13, EXD = 22; // model base depth, bathymetry exaggeration
-	const luImg = M.landuse
-		? await new Promise((res) => {
-				const i = new Image();
-				i.onload = () => res(i);
-				i.onerror = () => res(null);
-				i.src = '/geo/landuse.png' + ver;
-			})
-		: null;
+	const luImg = await luP;
+	const wavesImg = await wavesP;
 	const proj = projection(M);
 	const COMMON = glsl(mobile ? 3 : 5);
 
@@ -400,41 +406,50 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 
 	// tileable wave texture: slopes of a sum of integer-wavenumber waves around the wind direction (+ slope² for LEAN)
 	{
-		const N = 256, sx = new Float32Array(N * N), sy = new Float32Array(N * N);
-		let rnd = 17;
-		const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
-		const waves = [];
-		for (let k = 0; k < 70; k++) {
-			const mag = 2 + Math.floor(Math.pow(rand(), 1.6) * 30);
-			const ang = -0.65 + (rand() - 0.5) * 2.4 + (rand() < 0.15 ? Math.PI * (rand() - 0.5) : 0);
-			const kx = Math.round(Math.cos(ang) * mag), ky = Math.round(Math.sin(ang) * mag);
-			if (!kx && !ky) continue;
-			const kk = Math.hypot(kx, ky);
-			waves.push([kx, ky, Math.pow(kk, -1.75) * (0.6 + rand() * 0.8), rand() * Math.PI * 2]);
-		}
-		for (let y = 0; y < N; y++)
-			for (let x = 0; x < N; x++) {
-				let gx = 0, gy = 0;
-				for (const [kx, ky, a, ph] of waves) {
-					const t = ((kx * x + ky * y) / N) * Math.PI * 2 + ph;
-					// sharpened (trochoid-ish) crest: derivative of sin + 0.25 sin(2t)
-					const d = Math.cos(t) + 0.5 * Math.cos(2 * t) * 0.25 * 2;
-					gx += a * kx * d;
-					gy += a * ky * d;
-				}
-				sx[y * N + x] = gx;
-				sy[y * N + x] = gy;
+		// baked by the sum-of-waves generator (bytes identical to the old runtime version); fallback computes it
+		let data, N = 256;
+		if (wavesImg) {
+			const c = Object.assign(document.createElement('canvas'), { width: N, height: N }).getContext('2d', { willReadFrequently: true });
+			c.drawImage(wavesImg, 0, 0);
+			data = new Uint8Array(c.getImageData(0, 0, N, N).data.buffer);
+		} else {
+			const sx = new Float32Array(N * N), sy = new Float32Array(N * N);
+			let rnd = 17;
+			const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+			const waves = [];
+			for (let k = 0; k < 70; k++) {
+				const mag = 2 + Math.floor(Math.pow(rand(), 1.6) * 30);
+				const ang = -0.65 + (rand() - 0.5) * 2.4 + (rand() < 0.15 ? Math.PI * (rand() - 0.5) : 0);
+				const kx = Math.round(Math.cos(ang) * mag), ky = Math.round(Math.sin(ang) * mag);
+				if (!kx && !ky) continue;
+				const kk = Math.hypot(kx, ky);
+				waves.push([kx, ky, Math.pow(kk, -1.75) * (0.6 + rand() * 0.8), rand() * Math.PI * 2]);
 			}
-		let rms = 0;
-		for (let i = 0; i < N * N; i++) rms += sx[i] * sx[i] + sy[i] * sy[i];
-		rms = Math.sqrt(rms / (N * N) / 2);
-		const SM = 3, data = new Uint8Array(N * N * 4);
-		for (let i = 0; i < N * N; i++) {
-			const a = Math.max(-SM, Math.min(SM, sx[i] / rms)), b = Math.max(-SM, Math.min(SM, sy[i] / rms));
-			data[i * 4] = Math.round((a / SM * 0.5 + 0.5) * 255);
-			data[i * 4 + 1] = Math.round((b / SM * 0.5 + 0.5) * 255);
-			data[i * 4 + 2] = Math.round(((a * a + b * b) / (SM * SM * 2)) * 255);
-			data[i * 4 + 3] = 255;
+			for (let y = 0; y < N; y++)
+				for (let x = 0; x < N; x++) {
+					let gx = 0, gy = 0;
+					for (const [kx, ky, a, ph] of waves) {
+						const t = ((kx * x + ky * y) / N) * Math.PI * 2 + ph;
+						// sharpened (trochoid-ish) crest: derivative of sin + 0.25 sin(2t)
+						const d = Math.cos(t) + 0.5 * Math.cos(2 * t) * 0.25 * 2;
+						gx += a * kx * d;
+						gy += a * ky * d;
+					}
+					sx[y * N + x] = gx;
+					sy[y * N + x] = gy;
+				}
+			let rms = 0;
+			for (let i = 0; i < N * N; i++) rms += sx[i] * sx[i] + sy[i] * sy[i];
+			rms = Math.sqrt(rms / (N * N) / 2);
+			const SM = 3;
+			data = new Uint8Array(N * N * 4);
+			for (let i = 0; i < N * N; i++) {
+				const a = Math.max(-SM, Math.min(SM, sx[i] / rms)), b = Math.max(-SM, Math.min(SM, sy[i] / rms));
+				data[i * 4] = Math.round((a / SM * 0.5 + 0.5) * 255);
+				data[i * 4 + 1] = Math.round((b / SM * 0.5 + 0.5) * 255);
+				data[i * 4 + 2] = Math.round(((a * a + b * b) / (SM * SM * 2)) * 255);
+				data[i * 4 + 3] = 255;
+			}
 		}
 		const wn = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
 		wn.wrapS = wn.wrapT = THREE.RepeatWrapping;
@@ -446,6 +461,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		U.uWN = { value: wn };
 	}
 
+	await yieldT();
 	// water
 	const wg = new THREE.PlaneGeometry(3600, 3600, 1, 1);
 	wg.rotateX(-Math.PI / 2);
@@ -567,6 +583,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		)
 	);
 
+	await yieldT();
 	// ---------- diorama: cut walls (soil strata / water column / seabed) + base ----------
 	const wallMat = new THREE.ShaderMaterial({
 		uniforms: { ...U, uBot: { value: BOT }, uExd: { value: EXD } },
@@ -783,6 +800,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		scene.add(ribbon);
 	}
 
+	await yieldT();
 	// ---------- town outlines (baked contours of built-up zones) ----------
 	let outlMesh = null;
 	if (geo.towns?.length) {
@@ -849,6 +867,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		outlMesh = outl;
 	}
 
+	await yieldT();
 	// ---------- ships ----------
 	const shipMat = (color) =>
 		new THREE.ShaderMaterial({
@@ -940,6 +959,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		}
 	}
 
+	await yieldT();
 	// ---------- towns: warm dawn lights from real built-up areas + cartographic labels ----------
 	{
 		const pos = [], seed = [];
@@ -1010,6 +1030,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		scene.add(m);
 	}
 
+	await yieldT();
 	// ---------- lighthouses: white towers, glowing lantern, two volumetric beams, reflection on the sea ----------
 	const LH_H = 0.11; // tower height (exaggerated like the buildings)
 	const beamSweep = new THREE.ShaderMaterial({
@@ -1097,6 +1118,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		}
 		lanternGeo.attributes.flash.needsUpdate = true;
 	}
+	await yieldT();
 	// ---------- gulls crossing the dawn frame ----------
 	const gullGeo = new THREE.BufferGeometry();
 	gullGeo.setAttribute(
@@ -1143,6 +1165,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		gullMesh.instanceMatrix.needsUpdate = true;
 	}
 
+	await yieldT();
 	// ---------- life on the water: yachts circling off the resorts, gull flocks ----------
 	const M_WHITE = shipMat('#eceae4'), M_SAIL = shipMat('#f6f3ea');
 	const sailGeo = new THREE.BufferGeometry();
@@ -1250,6 +1273,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		flockMesh.instanceMatrix.needsUpdate = true;
 	}
 
+	await yieldT();
 	// ---------- architectural-model layer: OSM buildings as white blocks, trees as felt balls ----------
 	const NEAR0 = mobile ? 14 : 24, NEAR1 = mobile ? 30 : 60; // grow in as the camera comes close
 	const modelMat = (kind, extra = {}) =>
@@ -1314,9 +1338,8 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
         }`
 		});
 	if (M.buildings) {
-		fetch('/geo/buildings.bin' + ver)
-			.then((r) => r.arrayBuffer())
-			.then((buf) => {
+		bldDone = Promise.all([bldP, built])
+			.then(([buf]) => {
 				const dv = new DataView(buf), n = Math.floor(buf.byteLength / 8);
 				const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 				const mesh = new THREE.InstancedMesh(box, modelMat('BLDG'), n);
@@ -1403,6 +1426,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		scene.add(trees);
 	}
 
+	await yieldT();
 	// ---------- night traffic: head/tail lights flowing along real main roads ----------
 	if (geo.roads?.length) {
 		const roads = geo.roads.map(([kind, ...pts]) => {
@@ -1465,6 +1489,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		};
 	}
 
+	await yieldT();
 	// ---------- property markers ----------
 	const beamMat = new THREE.ShaderMaterial({
 		uniforms: U,
@@ -1530,6 +1555,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	});
 
 
+	await yieldT();
 	// ---------- object surroundings: complex grounds, its buildings, the real walk to the beach, places ----------
 	const wpt = (lat, lon, lift = 0) => {
 		const [u, v] = proj.uv(lat, lon);
@@ -1653,14 +1679,9 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	}
 
 
+	await yieldT();
 	// ---------- detailed tile around an object: fine DEM, OSM land cover, real footprints, trees ----------
-	const loadImg = (src) =>
-		new Promise((res, rej) => {
-			const i = new Image();
-			i.onload = () => res(i);
-			i.onerror = rej;
-			i.src = src;
-		});
+	const loadImg = (src) => imgP(src);
 	// sun shadows over the detailed tile: one ortho depth pass from the sun (buildings, trees, relief)
 	const SHN = mobile ? 1024 : 2048;
 	const SHADOW = `#define SHN ${SHN}.
@@ -1759,7 +1780,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
         c+=cursorLight(vW)*.6;
         gl_FragColor=vec4(tone(fogged(c,vW,.0029)),uShow); }`
 	});
-	async function loadTile(m) {
+	// one shared promise per object: callers during the (now yielding) build wait instead of getting null
+	function loadTile(m) {
+		return (m.tileP ??= buildTile(m));
+	}
+	async function buildTile(m) {
 		if (m.tile !== undefined) return m.tile;
 		m.tile = null;
 		const base = `/objects/${m.slug}/tile/`;
@@ -1767,12 +1792,17 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		try {
 			[meta, gImg, hImg] = await Promise.all([
 				fetch(base + 'tile.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status))),
-				loadImg(base + 'ground.png'),
+				loadImg(base + 'ground.webp'),
 				loadImg(base + 'height.png')
 			]);
 		} catch {
 			return null;
 		}
+		// off-thread: a small copy for tree scattering, and the texture itself (phones get 2048²)
+		const gSmallP = createImageBitmap(gImg, { resizeWidth: 512, resizeHeight: 512, resizeQuality: 'medium' }).catch(() => gImg);
+		const GT = mobile ? Math.min(2048, gImg.width) : gImg.width;
+		const gBmpP = createImageBitmap(gImg, { resizeWidth: GT, resizeHeight: GT, resizeQuality: 'high', imageOrientation: 'flipY' }).catch(() => null);
+		await yieldT();
 		const [S, N, Wl, E] = meta.bbox;
 		const hc = Object.assign(document.createElement('canvas'), { width: hImg.width, height: hImg.height }).getContext('2d', { willReadFrequently: true });
 		hc.drawImage(hImg, 0, 0);
@@ -1821,7 +1851,9 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		gg.setAttribute('edge', new THREE.BufferAttribute(edge, 1));
 		gg.setIndex(idx);
 		gg.computeVertexNormals();
-		const gt = new THREE.Texture(gImg);
+		const gBmp = await gBmpP;
+		const gt = new THREE.Texture(gBmp || gImg);
+		if (gBmp) gt.flipY = false; // already flipped while decoding
 		gt.anisotropy = renderer.capabilities.getMaxAnisotropy();
 		gt.needsUpdate = true;
 		const mat = tileMat.clone();
@@ -1833,6 +1865,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		ground.frustumCulled = false;
 		const grp = new THREE.Group();
 		grp.add(ground);
+		await yieldT();
 		// footprints: walls + roofs, sitting on the fine ground; complex buildings flagged for the warm highlight
 		const P = [], Nn = [], HI = [], HM = [], I = [];
 		const rings = [];
@@ -1885,10 +1918,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			bmesh.renderOrder = 2;
 			grp.add(bmesh);
 		}
+		await yieldT();
+		const gSmall = await gSmallP;
 		// trees: OSM trees + felt crowns scattered over woods, parks and lawns read from the ground texture
 		{
 			const gc = Object.assign(document.createElement('canvas'), { width: 512, height: 512 }).getContext('2d', { willReadFrequently: true });
-			gc.drawImage(gImg, 0, 0, 512, 512);
+			gc.drawImage(gSmall, 0, 0, 512, 512);
 			const gd = gc.getImageData(0, 0, 512, 512).data;
 			let rnd = 11;
 			const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
@@ -2070,6 +2105,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				ag.attributes.position.needsUpdate = true;
 			};
 		}
+		// link the tile's shaders in parallel now, not on the first frame it is shown
+		try {
+			await Promise.race([renderer.compileAsync(grp, camera, scene), new Promise((r) => setTimeout(r, 3000))]);
+		} catch {}
 		grp.visible = false;
 		scene.add(grp);
 		const a = toW(N, Wl), b = toW(S, E);
@@ -3063,6 +3102,11 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	}
 	resize();
 	addEventListener('resize', resize);
+	builtRes();
+	await yieldT();
+	// buildings join the scene before the shader warm-up (their own task, not part of the build freeze)
+	if (bldDone) await Promise.race([bldDone, new Promise((r) => setTimeout(r, 4000))]);
+	await yieldT();
 	// compile all programs in parallel (KHR_parallel_shader_compile) while the loader still shows,
 	// instead of a multi-second freeze on the first frame
 	try {
