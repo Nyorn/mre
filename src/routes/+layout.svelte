@@ -12,6 +12,8 @@
 
 	let { data, children } = $props();
 	let y = $state(0);
+	// printable cards (/objects/<slug>/kartochka): page only, no 3D stage / header / banner
+	const bare = $derived(page.url.pathname.endsWith('/kartochka'));
 	const nav = [
 		{ href: '/', label: 'Объекты' },
 		{ href: '/#uslugi', label: 'Услуги' },
@@ -40,6 +42,9 @@
 
 <svelte:window bind:scrollY={y} />
 
+{#if bare}
+	<main id="main">{@render children()}</main>
+{:else}
 <Stage properties={data.properties} />
 
 <header class:solid={(y > 40 && page.url.pathname !== '/') || stage.sheet}>
@@ -66,6 +71,7 @@
 {/if}
 
 <CookieBanner />
+{/if}
 
 <style>
 	.skip-link {

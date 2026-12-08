@@ -359,6 +359,9 @@
 				<p class="lead">Покажем квартиру вживую или по видео и ответим на вопросы по документам. Обычно отвечаем в течение рабочего дня.</p>
 				<LeadForm subject={p.title} ask={['visit', 'purpose']} waText={waText} />
 			</div>
+			{#if p.pdf}
+				<a class="link-quiet pdfdl" href={p.pdf} download onclick={() => track('pdf_download', { object: p.slug })}>Карточка объекта в PDF · 3 страницы, удобно переслать →</a>
+			{/if}
 		</section>
 	</div>
 </article>
@@ -928,5 +931,9 @@
 		.lead {
 			font-size: 18px;
 		}
+	}
+	.pdfdl {
+		display: inline-block;
+		margin-top: 22px;
 	}
 </style>

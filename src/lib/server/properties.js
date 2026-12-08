@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 // Build-time enrichment: distances are computed, never typed by hand.
 import geo from '../../../static/geo/geo.json';
 import { properties } from '#lib/data/properties.js';
@@ -9,6 +10,8 @@ const mediaFor = (slug) => MEDIA[`../../../static/objects/${slug}/media.json`] ?
 // surroundings baked by tools/bake_object_context.py (complex outline, walk to the beach, places, sunrise)
 const CTX = import.meta.glob('../../../static/objects/*/context.json', { eager: true, import: 'default' });
 const ctxFor = (slug) => CTX[`../../../static/objects/${slug}/context.json`] ?? null;
+// printable card made by tools/make_pdf.py
+const pdfFor = (slug) => (existsSync(`static/objects/${slug}/sea-estate-${slug}.pdf`) ? `/objects/${slug}/sea-estate-${slug}.pdf` : null);
 
 // Owner-confirmed shortcut to the beach through the complex grounds (not in OSM): walk ≈ straight line × 1.15
 // at 80 m/min; the street route stays as a reference. The path is a densified straight line for the 3D walk.
@@ -29,7 +32,7 @@ export function getProperties() {
 		const airport = AIRPORTS.map((a) => ({ name: a.name, meters: metersBetween([p.lat, p.lon], a.at) })).sort(
 			(a, b) => a.meters - b.meters
 		)[0];
-		return { ...p, sea: { meters: coast.meters, point: coast.point }, airport, media: mediaFor(p.slug), ctx: directBeach(p, ctxFor(p.slug)) };
+		return { ...p, sea: { meters: coast.meters, point: coast.point }, airport, media: mediaFor(p.slug), pdf: pdfFor(p.slug), ctx: directBeach(p, ctxFor(p.slug)) };
 	});
 	return cache;
 }
