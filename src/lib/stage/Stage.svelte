@@ -298,6 +298,11 @@
 		return () => (cancelAnimationFrame(raf), clearTimeout(mt));
 	});
 	const loaderOff = $derived(stage.ready && minDone && shown > 0.97);
+	$effect(() => {
+		if (!loaderOff) return;
+		const t = setTimeout(() => (stage.curtain = false), 1400); // the curtain's fade
+		return () => clearTimeout(t);
+	});
 
 	const current = $derived(properties.find((x) => x.slug === slugFromPath(page.url.pathname)));
 </script>
@@ -836,6 +841,13 @@
 	.curtain.off .loader {
 		opacity: 0;
 		scale: 1.25;
+	}
+	@media (max-width: 760px) {
+		/* the home headline sits over the loader's top: keep the coast drawing below it */
+		.coast {
+			height: 42vh !important;
+			margin-top: 20vh;
+		}
 	}
 	.coast {
 		height: min(62vh, 560px);

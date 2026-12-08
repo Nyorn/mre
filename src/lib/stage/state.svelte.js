@@ -3,6 +3,8 @@ export const stage = $state({
 	/** loading | intro | turn | over | flying | object | idle */
 	phase: 'loading',
 	ready: false,
+	/** the loader curtain is up (or still fading out) */
+	curtain: true,
 	webgl: true,
 	/** 0..1 darkening over the scene for text-heavy pages */
 	dim: 0,

@@ -19,6 +19,12 @@
 	$effect(() => {
 		if (!stage.explore) listOpen = false;
 	});
+	// the headline is painted with the loader (over the curtain) and stays put as the scene appears behind it:
+	// readable at once on slow phones, and the page's largest text paints in ~1 s instead of after the 3D load
+	let early = $state(stage.phase === 'loading'); // true in the prerendered HTML: the words animate before JS
+	$effect(() => {
+		if (stage.phase === 'loading' && scrolled < 0.08) early = true;
+	});
 	const heroOn = $derived(
 		((['intro', 'turn', 'over'].includes(stage.phase) && !stage.explore) || !stage.webgl) && scrolled < 0.08
 	);
@@ -113,7 +119,7 @@
 	/>
 </svelte:head>
 
-<section class="hero" class:on={heroOn || (stage.explore && scrolled < 0.08)} class:aside={stage.explore} style:--base={stage.phase === 'intro' ? '0.9s' : '0.05s'} aria-labelledby="h">
+<section class="hero" class:early class:loading={stage.curtain} class:on={heroOn || (stage.explore && scrolled < 0.08)} class:aside={stage.explore} style:--base={stage.phase === 'intro' ? '0.9s' : '0.05s'} aria-labelledby="h">
 	<h1 id="h" data-avoid={heroOn ? '' : undefined}>
 		{#each words as w, i}
 			<span class="w" style:--i={i}><span>{w}</span></span>{' '}
@@ -646,8 +652,52 @@
 		opacity: 0;
 		transition: opacity 0.8s var(--ease);
 	}
-	.hero.on {
+	.hero.on,
+	.hero.loading {
 		opacity: 1;
+	}
+	/* <main> is a stacking context (z 5) under the loader curtain (z 40): while the home page loads, lift it over */
+	:global(main:has(.hero.early.loading)) {
+		z-index: 41;
+	}
+	/* …but only the headline shows over the curtain; the rest waits for the scene */
+	:global(main:has(.hero.early.loading) > :not(.hero)),
+	.hero.loading .hcta {
+		opacity: 0 !important;
+		pointer-events: none;
+	}
+	.hero.loading {
+		transition: none;
+	}
+	/* early words rise and fade in unclipped: a clipped first paint would make the browser
+	   measure only a sliver of the headline as the page's largest text */
+	.hero.early .w {
+		overflow: visible;
+	}
+	.hero.early .w > span {
+		animation: w-in 1.1s var(--ease) calc(0.1s + var(--i) * 0.12s) both;
+	}
+	/* 0.01, not 0: the browser skips text first painted fully transparent and may not count it until a later repaint */
+	@keyframes w-in {
+		from {
+			opacity: 0.01;
+			translate: 0 0.45em;
+		}
+		to {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+	.hero.early.loading p {
+		animation: p-in 1.2s var(--ease) 0.9s both;
+	}
+	@keyframes p-in {
+		from {
+			opacity: 0.01;
+		}
+		to {
+			opacity: 1;
+		}
 	}
 	h1 {
 		font-weight: 500;
