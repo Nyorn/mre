@@ -2194,7 +2194,8 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			U.uTileMap.value = t.tex;
 			t.grp.visible = true;
 			if (m.tileTrees) m.tileTrees.visible = true;
-			U.uHoleK.value = 1;
+			// cut the coarse land only once the fine ground is opaque: an early hole shows the sea's surf under the land
+			gsap.delayedCall(1.5, () => current === m && t.grp.visible && (U.uHoleK.value = 1));
 		}
 		for (const mt of [...t.mats, ...(m.lifeMat ? [m.lifeMat] : [])]) gsap.to(mt.uniforms.uShow, { value: on ? 1 : 0, duration: on ? 1.6 : 0.5, ease: 'sine.inOut', delay: on && mt === m.lifeMat ? 1.2 : 0 });
 		if (!on)
@@ -2696,8 +2697,60 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const op = objectPose(m);
 			objBase = null;
 			// the detailed relief tile fades in while the camera is still descending, so the landing is already detailed
-			const early = m.ctx && !instant ? gsap.delayedCall(3.4 * 0.5, () => current === m && tileShow(m, true)) : null;
-			await camTo(op, instant ? 0 : 3.4, op.via);
+			const reveal = m.ctx && m.toSea && lookMode === 2 && !instant && !reduce;
+			const early = m.ctx && !instant ? gsap.delayedCall(reveal ? 2.2 : 3.4 * 0.5, () => current === m && tileShow(m, true)) : null;
+			if (reveal) {
+				// film opening: come in from the sea low over the water, then a slow drone orbit around the complex
+				// that settles into the usual view. The complex stays mid-distance the whole time — no close-ups.
+				const c = m.pos, s = m.toSea.clone().setY(0).normalize();
+				const e = op.pos.clone().sub(c).setY(0);
+				const r1 = e.length(), h1 = op.pos.y - c.y;
+				e.normalize();
+				const R0 = mobile ? 3.2 : 2.6, H0 = 0.3;
+				const a0 = Math.atan2(s.z, s.x);
+				let da = Math.atan2(e.z, e.x) - a0;
+				da = ((da + Math.PI * 3) % (Math.PI * 2)) - Math.PI; // shorter way round
+				const gAt = (x, z) => heightLin(x / KW + 0.5, z / KH + 0.5);
+				const ptAt = (k, d) => {
+					const a = a0 + d * k, r = THREE.MathUtils.lerp(R0, r1, k);
+					return new THREE.Vector3(c.x + Math.cos(a) * r, 0, c.z + Math.sin(a) * r);
+				};
+				// go round the side with the lower ground: hills right under the lens read as giant crude slopes
+				const hiOf = (d) => {
+					let m = -1e9;
+					for (let i = 0; i <= 24; i++) {
+						const p = ptAt(i / 24, d);
+						m = Math.max(m, gAt(p.x, p.z) - c.y - THREE.MathUtils.lerp(H0, h1, (i / 24) ** 2));
+					}
+					return m;
+				};
+				const alt = da > 0 ? da - Math.PI * 2 : da + Math.PI * 2;
+				if (hiOf(alt) < hiOf(da) - 0.15) da = alt;
+				const poseAt = (k) => {
+					const p = ptAt(k, da);
+					// clearance over the ground around this point, not only right under it
+					let g = gAt(p.x, p.z);
+					for (let i = 0; i < 6; i++) g = Math.max(g, gAt(p.x + Math.cos(i) * 0.25, p.z + Math.sin(i) * 0.25));
+					p.y = Math.max(c.y + THREE.MathUtils.lerp(H0, h1, k * k), g + 0.32);
+					return p;
+				};
+				const look0 = c.clone().setY(c.y + 0.02);
+				await camTo({ pos: poseAt(0), tgt: look0 }, 3.2, op.via);
+				if (current !== m) return;
+				const st = { k: 0 };
+				await new Promise((res) => {
+					tween = gsap.to(st, {
+						k: 1,
+						duration: 5.2,
+						ease: 'sine.inOut',
+						onUpdate() {
+							camera.position.copy(poseAt(st.k));
+							target.copy(look0).lerp(op.tgt, THREE.MathUtils.smoothstep(st.k, 0.45, 1));
+						},
+						onComplete: res
+					});
+				});
+			} else await camTo(op, instant ? 0 : 3.4, op.via);
 			early?.kill();
 			if (current !== m) return;
 			objBase = { pos: op.pos.clone(), tgt: op.tgt.clone() };
