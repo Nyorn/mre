@@ -444,7 +444,7 @@
 {/if}
 
 {#if stage.webgl}
-	<button class="sound" class:on={soundOn} onclick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? 'Выключить звук моря' : 'Включить звук моря'}>
+	<button class="sound" class:on={soundOn} class:cine={stage.cine} onclick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? 'Выключить звук моря' : 'Включить звук моря'}>
 		<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{soundOn ? 'Звук моря' : 'Включить звук'}
 	</button>
 {/if}
@@ -513,6 +513,11 @@
 		letter-spacing: 0.06em;
 		cursor: pointer;
 		text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+		transition: opacity 0.9s var(--ease);
+	}
+	.sound.cine {
+		opacity: 0;
+		pointer-events: none;
 	}
 	.sound:hover,
 	.sound.on {

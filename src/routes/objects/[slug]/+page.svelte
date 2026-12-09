@@ -381,7 +381,7 @@
 {#if kino && playing}
 	<div class="titlecard" aria-hidden="true">
 		<b>{sun[month]?.time}</b>
-		<span>{MONTH[month]} · солнце встаёт над морем</span>
+		<span><em>{MONTH[month]}</em><i class="sep"> · </i>солнце встаёт над морем</span>
 	</div>
 {:else if kino && walkT >= 0 && p.ctx?.beach}
 	{#if atSea}
@@ -1062,5 +1062,21 @@
 	.sticky.cine {
 		opacity: 0;
 		pointer-events: none;
+	}
+	.titlecard em,
+	.titlecard .sep {
+		font-style: normal;
+	}
+	@media (max-width: 760px) {
+		.titlecard span {
+			letter-spacing: 0.16em;
+		}
+		.titlecard em {
+			display: block;
+			margin-bottom: 4px;
+		}
+		.titlecard .sep {
+			display: none;
+		}
 	}
 </style>

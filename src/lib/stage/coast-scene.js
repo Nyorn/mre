@@ -2912,10 +2912,12 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				// SPIKE (kino): turn around and look into the sunrise from behind the complex — it reads as a silhouette
 				if (lookMode === 2 && objBase) {
 					sunCam = true;
+					// the month's sunrise ray is a map diagram: off while we look into the real sun
+					current.ctx?.fan?.children.forEach((r) => gsap.to(r.material.uniforms.uShow, { value: 0, duration: 0.8, delay: 0.7, overwrite: true }));
 					const dir = new THREE.Vector3(Math.cos(sunAzRest), 0, Math.sin(sunAzRest));
 					const d = objBase.pos.distanceTo(objBase.tgt);
 					const c0 = current.pos.clone();
-					camTo({ pos: c0.clone().addScaledVector(dir, -d * 0.55).add(new THREE.Vector3(0, d * 0.09, 0)), tgt: c0.clone().addScaledVector(dir, d * 1.2).add(new THREE.Vector3(0, d * 0.05, 0)) }, 3.2);
+					camTo({ pos: c0.clone().addScaledVector(dir, -d * 0.55).add(new THREE.Vector3(0, d * 0.09, 0)), tgt: c0.clone().addScaledVector(dir, d * 1.2).add(new THREE.Vector3(0, d * (innerWidth < innerHeight ? 0.17 : 0.05), 0)) }, 3.2); // portrait: horizon in the lower third, the sky gets the height
 				}
 				return new Promise((res) =>
 					gsap.to(U.uSunElev, {
@@ -2926,6 +2928,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 								await new Promise((r) => setTimeout(r, 1200));
 								await camTo(objBase, 2.6);
 								sunCam = false;
+								if (current?.ctx?.fan) gsap.to(current.ctx.fan.children[0].material.uniforms.uShow, { value: 0.45, duration: 1.2 });
 							}
 							res();
 						}
@@ -3128,7 +3131,8 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		{
 			// keep the moon ahead of the viewer so its path always lies on the water in frame
 			const f = target.clone().sub(camera.position).setY(0).normalize();
-			U.uMoon.value.set(f.x - f.z * 0.3, 0.15, f.z + f.x * 0.3).normalize();
+			if (sunCam || walking) U.uMoon.value.set(-f.x, 0.15, -f.z).normalize(); // film shots look into the sun: one light in the sky
+			else U.uMoon.value.set(f.x - f.z * 0.3, 0.15, f.z + f.x * 0.3).normalize();
 		}
 		updateShips(dt);
 		updateGulls(dt);
