@@ -52,8 +52,11 @@
 	onMount(() => (kino = new URLSearchParams(location.search).get('look') !== 'none'));
 	let atSea = $state(false);
 	const cine = $derived(kino && (playing || walkT >= 0));
+	// terrace: a held shot, not a timed one — the page steps back but the way out stays
+	const terr = $derived(kino && viewOn);
+	const DIRW = { С: 'север', СВ: 'северо-восток', В: 'восток', ЮВ: 'юго-восток', Ю: 'юг' };
 	$effect(() => {
-		stage.cine = cine;
+		stage.cine = cine || terr;
 		return () => (stage.cine = false);
 	});
 	const MONTH = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
@@ -183,7 +186,7 @@
 	{@html `<script type="application/ld+json">${jsonLd}</script>`}
 </svelte:head>
 
-<article class:cine>
+<article class:cine class:terr>
 	<section class="first" class:on={arrived} class:walking={walkT >= 0} class:viewing={viewOn}>
 		<a class="link-quiet back" href="/">← Всё побережье</a>
 		<div class="head" data-avoid>
@@ -208,7 +211,7 @@
 					{#if p.ctx?.beach}
 						<button class="play-sun" onclick={walkToSea} disabled={walkT >= 0 || playing || viewOn}>Пройти до моря · {p.ctx.beach.min} мин</button>
 					{/if}
-					<button class="play-sun" onclick={() => terrace(!viewOn)} disabled={walkT >= 0 || playing || viewBusy}>{viewOn ? '← К комплексу' : `Вид с террасы · ${floorN} этаж`}</button>
+					<button class="play-sun tbtn" onclick={() => terrace(!viewOn)} disabled={walkT >= 0 || playing || viewBusy}>{viewOn ? '← К комплексу' : `Вид с террасы · ${floorN} этаж`}</button>
 				</div>
 				<label class="day">
 					<span>Солнце днём · <b>{hour === null ? 'тени по часам' : hhmm(hour)}</b>{#if sunNow}<i> · {sunNow.el > 0 ? `высота ${Math.round(sunNow.el)}°` : 'солнце за горизонтом'}</i>{/if}</span>
@@ -383,6 +386,13 @@
 		<b>{sun[month]?.time}</b>
 		<span><em>{MONTH[month]}</em><i class="sep"> · </i>солнце встаёт над морем</span>
 	</div>
+{:else if terr}
+	{#key viewOn}
+		<div class="titlecard up" aria-hidden="true">
+			<b>{floorN} этаж</b>
+			<span>вид с террасы<i class="sep"> · </i><em>{p.viewAz != null ? `на ${DIRW[compass(p.viewAz)] ?? 'море'}` : 'на море'}</em></span>
+		</div>
+	{/key}
 {:else if kino && walkT >= 0 && p.ctx?.beach}
 	{#if atSea}
 		<div class="titlecard sea" aria-live="polite">
@@ -419,7 +429,7 @@
 	</div>
 {/if}
 
-<div class="sticky" class:cine>
+<div class="sticky" class:cine={cine || terr}>
 	<Messengers compact text={waText} where="sticky {p.slug}" />
 	<a class="cta" href="#lead"><span>Записаться на показ</span><span class="arr">→</span></a>
 </div>
@@ -1077,6 +1087,31 @@
 		}
 		.titlecard .sep {
 			display: none;
+		}
+	}
+	/* terrace: only the way back and the caption stay */
+	article.terr .back,
+	article.terr .sr-h,
+	article.terr .months,
+	article.terr .day,
+	article.terr .play-sun:not(.tbtn) {
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.6s;
+	}
+	article.terr .viewnote {
+		max-width: 640px;
+		color: rgba(244, 236, 224, 0.75);
+	}
+	/* terrace: the way back sits low, the title goes up into the sky */
+	.titlecard.up {
+		bottom: auto;
+		top: 21vh;
+	}
+	@media (max-width: 760px) {
+		.titlecard.up {
+			top: auto;
+			bottom: 11vh;
 		}
 	}
 </style>

@@ -2346,7 +2346,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (!down || !viewing) return;
 			const dx = e.clientX - down.x, dy = e.clientY - down.y;
 			down = { x: e.clientX, y: e.clientY };
-			if (!viewing.look) viewing.look = { yaw: Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? 0.32), pitch: 0 };
+			if (!viewing.look) viewing.look = { yaw: Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? (lookMode === 2 ? 0.12 : 0.32)), pitch: 0 };
 			viewing.look.yaw -= dx * 0.003;
 			viewing.look.pitch = Math.max(-0.9, Math.min(0.7, viewing.look.pitch - dy * 0.0025));
 		};
@@ -3238,7 +3238,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		}
 		if (viewing && !tween?.isActive()) {
 			const lk = viewing.look;
-			const a = lk ? lk.yaw : Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? 0.32);
+			const a = lk ? lk.yaw : Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? (lookMode === 2 ? 0.12 : 0.32));
 			const d = viewing.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
 			target.copy(viewing.pos).addScaledVector(d, 0.8).setY(viewing.pos.y - 0.012 + (lk ? Math.tan(lk.pitch) * 0.8 : 0));
 			camera.position.copy(viewing.pos);
@@ -3286,7 +3286,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 					// letterbox: 2.39:1 on landscape screens, thin bands on portrait phones
 					const asp = innerWidth / innerHeight;
 					const barW = asp > 1.2 ? Math.max(0.06, 0.5 * (1 - asp / 2.39)) : 0.07;
-					cineK += ((shot && near ? 1 : 0) - cineK) * (1 - Math.exp(-dt * 2.5));
+					cineK += (((shot || viewing) && near ? 1 : 0) - cineK) * (1 - Math.exp(-dt * 2.5));
 					G.uBars.value = barW * cineK;
 					bloom.strength = 0.26 + 0.34 * G.uK.value;
 				} else {
@@ -3305,7 +3305,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const hi = current === m ? 1 : 0;
 			m.ring.material.uniforms.uHi.value += (hi - m.ring.material.uniforms.uHi.value) * 0.05;
 			m.ring.scale.setScalar(Math.max(0.28, cd * 0.022) * (m.ctx && current === m ? 0.35 : 1));
-			m.ring.visible = !(current === m && (walking || sunCam)); // film shots: no map marker blooming in the frame
+			m.ring.visible = !(current === m && (walking || sunCam || viewing)); // film shots: no map marker blooming in the frame
 			const su = m.sparks.material.uniforms;
 			su.uHi.value = m.ring.material.uniforms.uHi.value;
 			su.uH.value = cd * 0.06;
