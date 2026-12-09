@@ -2251,6 +2251,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	camera.position.copy(pose.pos);
 	target.copy(pose.tgt);
 	let tween = null, current = null, phase = 'idle';
+	let sunPlay = false, sunCam = false;
 	let walking = false, objBase = null, arrT = 0, walkTween = null, viewing = null;
 	// ---- real photo over the terrace view: the model dissolves into the owner's photo ----
 	// pano = { src, type: 'flat' | 'equirect', hfov (deg, flat), horizon (0..1 from top, flat), heading (deg from north | null = view dir) }
@@ -2724,20 +2725,43 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			P.push(last.clone().addScaledVector(seaDir, 0.05).setY(0.004));
 			const curve = new THREE.CatmullRomCurve3(P, false, 'centripetal', 0.3);
 			const EYE = 0.05;
-			if (m.ctx?.walk) gsap.to(m.ctx.walk.material.uniforms.uShow, { value: 0.22, duration: 1.2 });
+			if (m.ctx?.walk) gsap.to(m.ctx.walk.material.uniforms.uShow, { value: lookMode === 2 ? 1 : 0.22, duration: 1.2 });
 			m.ctx?.fan?.children.forEach((r) => gsap.to(r.material.uniforms.uShow, { value: 0, duration: 0.8 }));
 			const at = (k) => curve.getPointAt(Math.min(1, Math.max(0, k)));
 			const p0 = at(0), p1 = at(0.06);
 			const back = p0.clone().sub(p1).setY(0).normalize();
-			await camTo({ pos: p0.clone().addScaledVector(back, 0.12).setY(p0.y + 0.09), tgt: p1.clone().setY(p1.y - 0.01) }, reduce ? 0 : 2);
+			// film: a drone shot following the walker from above and behind — no eye-level close-ups of the simple houses
+			const cine = lookMode === 2 && !reduce;
+			const UP = new THREE.Vector3(0, 1, 0);
+			const dronePose = (k, dir) => {
+				const p = at(k);
+				const side = new THREE.Vector3().crossVectors(dir, UP).normalize();
+				return { pos: p.clone().addScaledVector(dir, -0.34).addScaledVector(side, 0.1).setY(p.y + 0.3), tgt: at(Math.min(k + 0.16, 1)).setY(p.y) };
+			};
+			const dirAt = (k) => {
+				const d = at(Math.min(k + 0.12, 0.999)).sub(at(Math.max(0, k - 0.04))).setY(0);
+				return d.lengthSq() < 1e-8 ? seaDir.clone() : d.normalize();
+			};
+			const sun0 = { e: U.uSunElev.value, a: U.uSunAz.value };
+			if (cine) await camTo(dronePose(0, dirAt(0)), 2.4);
+			else await camTo({ pos: p0.clone().addScaledVector(back, 0.12).setY(p0.y + 0.09), tgt: p1.clone().setY(p1.y - 0.01) }, reduce ? 0 : 2);
 			if (!walking) return false;
 			const st = { k: 0 };
+			const sDir = dirAt(0);
 			await new Promise((res) => {
 				walkTween = gsap.to(st, {
 					k: 1,
-					duration: reduce ? 0 : 10,
+					duration: reduce ? 0 : cine ? 12 : 10,
 					ease: 'sine.inOut',
 					onUpdate() {
+						if (cine) {
+							sDir.lerp(dirAt(st.k).lerp(seaDir, Math.max(0, st.k - 0.75) / 0.25), 0.04).normalize(); // smoothed heading: no jerks on corners
+							const ps = dronePose(st.k, sDir);
+							camera.position.lerp(ps.pos, st.k < 0.02 ? 1 : 0.08);
+							target.lerp(ps.tgt, st.k < 0.02 ? 1 : 0.08);
+							onT(st.k);
+							return;
+						}
 						const p = at(st.k), q = at(Math.min(st.k + 0.12, 0.999));
 						const dir = q.clone().sub(p).setY(0);
 						if (dir.lengthSq() < 1e-8) dir.copy(seaDir);
@@ -2752,8 +2776,20 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (!walking) return false;
 			// at the water's edge: lift the eyes to the sea
 			const end = at(1);
-			await camTo({ pos: end.clone().addScaledVector(seaDir, -0.05).setY(0.035), tgt: end.clone().addScaledVector(seaDir, 1.2).setY(0.03) }, reduce ? 0 : 2.2);
-			await new Promise((r) => setTimeout(r, reduce ? 0 : 2500));
+			if (cine) {
+				// the payoff: water's edge at sea level, morning sun over the sea (the visitor's own hour comes back after)
+				const sd = seaDir.clone().lerp(new THREE.Vector3(Math.cos(sunAzRest), 0, Math.sin(sunAzRest)), 0.35).normalize();
+				gsap.to(U.uSunElev, { value: 0.07, duration: 2.6, ease: 'sine.inOut', onUpdate: setSun });
+				gsap.to(U.uSunAz, { value: sunAzRest, duration: 2.6, ease: 'sine.inOut', onUpdate: setSun });
+				await camTo({ pos: end.clone().addScaledVector(sd, -0.06).setY(0.022), tgt: end.clone().addScaledVector(sd, 2).setY(0.035) }, 2.6);
+				onT(1, 'sea');
+				await new Promise((r) => setTimeout(r, 3800));
+				gsap.to(U.uSunElev, { value: sun0.e, duration: 3, ease: 'sine.inOut', onUpdate: setSun });
+				gsap.to(U.uSunAz, { value: sun0.a, duration: 3, ease: 'sine.inOut', onUpdate: setSun });
+			} else {
+				await camTo({ pos: end.clone().addScaledVector(seaDir, -0.05).setY(0.035), tgt: end.clone().addScaledVector(seaDir, 1.2).setY(0.03) }, reduce ? 0 : 2.2);
+				await new Promise((r) => setTimeout(r, reduce ? 0 : 2500));
+			}
 			if (!walking || current !== m) return false;
 			const op = objectPose(m);
 			await camTo(op, reduce ? 0 : 3, end.clone().addScaledVector(seaDir, -0.3).setY(0.4));
@@ -2845,6 +2881,9 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			gsap.to(U.uSunElev, { value: THREE.MathUtils.degToRad(elevDeg), duration: reduce ? 0 : dur, onUpdate: setSun, overwrite: true });
 		},
 		/** object page: show the sun at a real azimuth; play=true runs a sunrise from below the sea horizon */
+		setLook(name) {
+			lookMode = LOOKS[name] ?? 0;
+		},
 		objectSun(azDeg, { play = false } = {}) {
 			if (!current?.ctx) return;
 			sunAzRest = azFromNorth(azDeg);
@@ -2869,7 +2908,29 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				gsap.killTweensOf(U.uSunElev);
 				U.uSunElev.value = -0.1;
 				setSun();
-				return new Promise((res) => gsap.to(U.uSunElev, { value: 0.12, duration: 7, ease: 'sine.inOut', onUpdate: setSun, onComplete: res }));
+				sunPlay = true;
+				// SPIKE (kino): turn around and look into the sunrise from behind the complex — it reads as a silhouette
+				if (lookMode === 2 && objBase) {
+					sunCam = true;
+					const dir = new THREE.Vector3(Math.cos(sunAzRest), 0, Math.sin(sunAzRest));
+					const d = objBase.pos.distanceTo(objBase.tgt);
+					const c0 = current.pos.clone();
+					camTo({ pos: c0.clone().addScaledVector(dir, -d * 0.55).add(new THREE.Vector3(0, d * 0.09, 0)), tgt: c0.clone().addScaledVector(dir, d * 1.2).add(new THREE.Vector3(0, d * 0.05, 0)) }, 3.2);
+				}
+				return new Promise((res) =>
+					gsap.to(U.uSunElev, {
+						value: 0.12, duration: lookMode === 2 ? 9 : 7, ease: 'sine.inOut', onUpdate: setSun,
+						onComplete: async () => {
+							sunPlay = false;
+							if (sunCam) {
+								await new Promise((r) => setTimeout(r, 1200));
+								await camTo(objBase, 2.6);
+								sunCam = false;
+							}
+							res();
+						}
+					})
+				);
 			}
 		},
 		orbit(dAz, dPol) {
@@ -2995,6 +3056,49 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
         gl_FragColor=acc/wsum; }`
 	});
 	composer.addPass(tilt);
+	// close-ups (object page, sunrise, walk) are graded as film: the simple models read as shapes in light, not as props.
+	// ?look=none shows the plain render (debug / comparison).
+	const LOOKS = { none: 0, kino: 2 };
+	let lookMode = LOOKS[new URLSearchParams(location.search).get('look')] ?? 2;
+	const grade = new ShaderPass({
+		uniforms: {
+			tDiffuse: { value: null }, uMode: { value: lookMode }, uK: { value: 0 }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
+			uSunUV: { value: new THREE.Vector3(0.5, 0.5, 0) }, uBars: { value: 0 }
+		},
+		vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+		fragmentShader: `uniform sampler2D tDiffuse; uniform float uMode, uK, uTime, uBars; uniform vec2 uRes; uniform vec3 uSunUV; varying vec2 vUv;
+		float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+		vec3 sat(vec3 c, float s){ float l=dot(c,vec3(.2126,.7152,.0722)); return mix(vec3(l),c,s); }
+		void main(){
+			vec3 c = texture2D(tDiffuse, vUv).rgb, o = c;
+			vec2 q = vUv - .5; q.x *= uRes.x/uRes.y;
+			float l = dot(c, vec3(.2126,.7152,.0722));
+			if (uMode > 1.5) {
+				// KINO: contrast, teal shadows / amber highlights, sun glow + streak, grain, letterbox
+				c = sat(clamp(c, 0., 1.), 1.08);
+				c = c*c*(3.-2.*c) * .55 + c * .45;          // S-curve
+				c = pow(max(c, 0.), vec3(1.08));
+				vec3 sh = vec3(.02,.06,.08), hi = vec3(.12,.05,-.03);
+				c += sh * (1.-smoothstep(0.,.45,l)) + hi * smoothstep(.45,1.,l);
+				if (uSunUV.z > 0.) {
+					vec2 d = vUv - uSunUV.xy; d.x *= uRes.x/uRes.y;
+					float g = exp(-length(d) * 3.2) * .55 + exp(-length(d) * 14.) * .6;
+					float st = exp(-abs(d.y) * 90.) * exp(-abs(d.x) * 2.2) * .35;
+					c += vec3(1., .62, .32) * (g + st) * uSunUV.z;
+					c = mix(c, c + vec3(.10,.06,.03), smoothstep(.9, .2, length(d)) * .5 * uSunUV.z); // haze toward the sun
+				}
+				c *= 1. - .45 * smoothstep(.35, 1.0, length(q));
+				c += (h(vUv*uRes + fract(uTime*7.)) - .5) * .05;
+				float bar = uBars;
+				if (vUv.y < bar || vUv.y > 1. - bar) c = vec3(0.);
+			}
+			gl_FragColor = vec4(mix(o, c, uK), 1.);
+		}`
+	});
+	composer.addPass(grade);
+	const _sunP = new THREE.Vector3();
+	let cineK = 0;
+	const _frus = new THREE.Frustum(), _fm = new THREE.Matrix4(), _bs = new THREE.Sphere();
 	let usePost = true;
 	const look = new THREE.Vector3(), ndc = new THREE.Vector3(), fwd = new THREE.Vector3();
 	let paused = false, last = 0;
@@ -3035,9 +3139,21 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		{
 			// map-scale boats are giants next to the detailed tile: keep them out of it
 			const H = U.uHole.value, on = U.uHoleK.value > 0.5;
-			const away = (o) => viewing ? o.position.distanceTo(camera.position) > 9 : !on || o.position.x < H.x - 2 || o.position.x > H.z + 2 || o.position.z < H.y - 2 || o.position.z > H.w + 2;
-			for (const y of yachts) y.g.visible = away(y.g);
-			for (const sh of ships) sh.obj.visible = away(sh.obj);
+			const close = phase === 'object' || phase === 'flying' || walking || viewing;
+			const away = (o) =>
+				close ? o.position.distanceTo(camera.position) > (viewing ? 9 : 8) : !on || o.position.x < H.x - 2 || o.position.x > H.z + 2 || o.position.z < H.y - 2 || o.position.z > H.w + 2;
+			// near the object the boats are map-scale props: only far away (silhouettes on the horizon), and
+			// a boat never appears or vanishes inside the frame — the switch waits until it is off screen
+			_frus.setFromProjectionMatrix(_fm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+			const vis = (o) => {
+				const want = away(o);
+				if (want === o.visible) return want;
+				_bs.center.copy(o.position);
+				_bs.radius = 0.4;
+				return close && _frus.intersectsSphere(_bs) && o.position.distanceTo(camera.position) > 2.5 ? o.visible : want;
+			};
+			for (const y of yachts) y.g.visible = vis(y.g);
+			for (const sh of ships) sh.obj.visible = vis(sh.obj);
 			// map-scale gull flocks (~70 m wingspan) turn into giant white darts next to the tile
 			if (on && current?.tile?.grp.visible) flockMesh.visible = false;
 		}
@@ -3057,7 +3173,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			look.addScaledVector(right, -0.2 * d * storyShift);
 		}
 		// object page: a slow drift around the complex while the visitor reads
-		if (phase === 'object' && objBase && !walking && !tween?.isActive() && !reduce) {
+		if (phase === 'object' && objBase && !walking && !sunCam && !tween?.isActive() && !reduce) {
 			const ang = Math.sin((performance.now() / 1000 - arrT) * 0.06) * 0.18;
 			const o = objBase.pos.clone().sub(objBase.tgt);
 			const c = Math.cos(ang), sn = Math.sin(ang);
@@ -3098,6 +3214,29 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		if (usePost) {
 			const camD = camera.position.distanceTo(target);
 			tilt.uniforms.uAmt.value = (mobile ? 0.5 : 0.75) * (1 - 0.8 * THREE.MathUtils.smoothstep(-U.uSunElev.value, 0.02, 0.15)) * U.uDio.value * THREE.MathUtils.smoothstep(camD, 40, 160);
+			{
+				// film grade near the object: soft at rest, full in the shots (sunrise, walk)
+				const near = phase === 'object' || phase === 'flying' ? 1 : 0;
+				const shot = walking || sunPlay || sunCam ? 1 : 0;
+				const G = grade.uniforms;
+				G.uK.value += ((lookMode ? near * (0.55 + 0.45 * shot) : 0) - G.uK.value) * (1 - Math.exp(-dt * 2));
+				G.uMode.value = lookMode;
+				G.uTime.value = time;
+				if (lookMode === 2) {
+					_sunP.copy(U.uSun.value).multiplyScalar(500).add(camera.position).project(camera);
+					const vis = _sunP.z < 1 && Math.abs(_sunP.x) < 1.6 && Math.abs(_sunP.y) < 1.6 ? 1 : 0;
+					G.uSunUV.value.set(_sunP.x * 0.5 + 0.5, _sunP.y * 0.5 + 0.5, vis * THREE.MathUtils.smoothstep(0.35 - U.uSunElev.value, 0, 0.35) * G.uK.value);
+					// letterbox: 2.39:1 on landscape screens, thin bands on portrait phones
+					const asp = innerWidth / innerHeight;
+					const barW = asp > 1.2 ? Math.max(0.06, 0.5 * (1 - asp / 2.39)) : 0.07;
+					cineK += ((shot && near ? 1 : 0) - cineK) * (1 - Math.exp(-dt * 2.5));
+					G.uBars.value = barW * cineK;
+					bloom.strength = 0.26 + 0.34 * G.uK.value;
+				} else {
+					G.uBars.value = 0;
+					bloom.strength = 0.26;
+				}
+			}
 			composer.render(dt);
 		} else renderer.render(scene, camera);
 
@@ -3109,6 +3248,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const hi = current === m ? 1 : 0;
 			m.ring.material.uniforms.uHi.value += (hi - m.ring.material.uniforms.uHi.value) * 0.05;
 			m.ring.scale.setScalar(Math.max(0.28, cd * 0.022) * (m.ctx && current === m ? 0.35 : 1));
+			m.ring.visible = !(current === m && (walking || sunCam)); // film shots: no map marker blooming in the frame
 			const su = m.sparks.material.uniforms;
 			su.uHi.value = m.ring.material.uniforms.uHi.value;
 			su.uH.value = cd * 0.06;
@@ -3157,6 +3297,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		composer.setSize(innerWidth, innerHeight);
 		bloom.resolution.set(innerWidth / 2, innerHeight / 2);
 		tilt.uniforms.uRes.value.set(innerWidth, innerHeight);
+		grade.uniforms.uRes.value.set(innerWidth, innerHeight);
 		camera.aspect = innerWidth / innerHeight;
 		camera.updateProjectionMatrix();
 	}

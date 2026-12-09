@@ -47,6 +47,16 @@
 	// sunrise from the terrace: real times/azimuths for this spot, month by month
 	const sun = $derived(p.ctx?.sun ?? []);
 	let month = $state(new Date().getMonth());
+	// sunrise and the walk play as film scenes: the page steps away, title cards instead (?look=none: plain)
+	let kino = $state(true);
+	onMount(() => (kino = new URLSearchParams(location.search).get('look') !== 'none'));
+	let atSea = $state(false);
+	const cine = $derived(kino && (playing || walkT >= 0));
+	$effect(() => {
+		stage.cine = cine;
+		return () => (stage.cine = false);
+	});
+	const MONTH = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 	let playing = $state(false);
 	const compass = (az) => ['С', 'СВ', 'В', 'ЮВ', 'Ю'][Math.round(az / 45)] ?? '';
 	// sun over the day: NOAA solar position for this spot, mid-month, Bulgarian local time (EET/EEST)
@@ -112,7 +122,9 @@
 		if (walkT >= 0) return;
 		track('walk_to_sea', { object: p.slug });
 		walkT = 0;
-		await sceneRef.api?.walkToSea((k) => (walkT = k));
+		atSea = false;
+		await sceneRef.api?.walkToSea((k, s) => ((walkT = k), s === 'sea' && (atSea = true)));
+		atSea = false;
 		walkT = -1;
 	}
 	async function playSunrise() {
@@ -171,7 +183,7 @@
 	{@html `<script type="application/ld+json">${jsonLd}</script>`}
 </svelte:head>
 
-<article>
+<article class:cine>
 	<section class="first" class:on={arrived} class:walking={walkT >= 0} class:viewing={viewOn}>
 		<a class="link-quiet back" href="/">← Всё побережье</a>
 		<div class="head" data-avoid>
@@ -366,6 +378,26 @@
 	</div>
 </article>
 
+{#if kino && playing}
+	<div class="titlecard" aria-hidden="true">
+		<b>{sun[month]?.time}</b>
+		<span>{MONTH[month]} · солнце встаёт над морем</span>
+	</div>
+{:else if kino && walkT >= 0 && p.ctx?.beach}
+	{#if atSea}
+		<div class="titlecard sea" aria-live="polite">
+			<b>{p.ctx.beach.min} мин</b>
+			<span>от двери до моря · {p.ctx.beach.walk} м пешком</span>
+		</div>
+	{:else}
+		<div class="walkcard" aria-live="polite">
+			<b>{Math.floor((walkT * p.ctx.beach.min * 60) / 60)}:{String(Math.floor((walkT * p.ctx.beach.min * 60) % 60)).padStart(2, '0')}</b>
+			<span>{Math.round(walkT * p.ctx.beach.walk)} м · пешком до моря</span>
+			<i style:scale="{walkT} 1"></i>
+		</div>
+	{/if}
+{/if}
+
 {#if open >= 0}
 	<div
 		class="lightbox"
@@ -387,7 +419,7 @@
 	</div>
 {/if}
 
-<div class="sticky">
+<div class="sticky" class:cine>
 	<Messengers compact text={waText} where="sticky {p.slug}" />
 	<a class="cta" href="#lead"><span>Записаться на показ</span><span class="arr">→</span></a>
 </div>
@@ -935,5 +967,100 @@
 	.pdfdl {
 		display: inline-block;
 		margin-top: 22px;
+	}
+	article {
+		transition: opacity 1s var(--ease);
+	}
+	article.cine {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.titlecard {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 24vh;
+		z-index: 30;
+		display: grid;
+		justify-items: center;
+		gap: 10px;
+		color: #f4ece0;
+		text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
+		animation: tc 9s var(--ease) both;
+		pointer-events: none;
+	}
+	.titlecard b {
+		font-size: clamp(44px, 6vw, 88px);
+		font-weight: 300;
+		letter-spacing: -0.03em;
+		font-variant-numeric: tabular-nums;
+	}
+	.titlecard span {
+		font-size: 13px;
+		letter-spacing: 0.22em;
+		text-transform: uppercase;
+		opacity: 0.8;
+	}
+	@keyframes tc {
+		0%, 25% { opacity: 0; translate: 0 10px; }
+		38%, 85% { opacity: 1; translate: 0 0; }
+		100% { opacity: 0; }
+	}
+	.titlecard.sea {
+		animation-duration: 4.2s;
+	}
+	.walkcard {
+		position: fixed;
+		left: 50%;
+		bottom: calc(var(--bars, 11vh) + 28px);
+		translate: -50% 0;
+		z-index: 30;
+		display: grid;
+		justify-items: center;
+		gap: 6px;
+		color: #f4ece0;
+		text-shadow: 0 2px 18px rgba(0, 0, 0, 0.7);
+		pointer-events: none;
+		white-space: nowrap;
+		animation: wc 1.2s var(--ease) 1.6s both;
+	}
+	.walkcard b {
+		font-size: clamp(30px, 3.4vw, 46px);
+		font-weight: 300;
+		font-variant-numeric: tabular-nums;
+	}
+	.walkcard span {
+		font-size: 12px;
+		letter-spacing: 0.2em;
+		text-transform: uppercase;
+		opacity: 0.8;
+	}
+	.walkcard i {
+		display: block;
+		width: 180px;
+		height: 1px;
+		background: #ffc77a;
+		transform-origin: left;
+	}
+	@keyframes wc {
+		from { opacity: 0; }
+		to { opacity: 1; }
+	}
+	@media (max-width: 760px) {
+		.walkcard {
+			--bars: 7vh;
+		}
+		.titlecard {
+			bottom: 20vh;
+			padding: 0 20px;
+			text-align: center;
+		}
+	}
+	.sticky {
+		transition: opacity 0.9s var(--ease);
+	}
+	.sticky.cine {
+		opacity: 0;
+		pointer-events: none;
 	}
 </style>

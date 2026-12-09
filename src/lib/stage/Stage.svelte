@@ -381,9 +381,9 @@
 	{/each}
 </nav>
 
-<div class="ctx" class:on={stage.phase === 'object' && stage.dim < 0.3} bind:this={ctxEl} aria-hidden="true"></div>
+<div class="ctx" class:on={stage.phase === 'object' && stage.dim < 0.3 && !stage.cine} bind:this={ctxEl} aria-hidden="true"></div>
 
-<div class="tape" class:on={stage.phase === 'object' && current} bind:this={tapeEl} aria-hidden="true">
+<div class="tape" class:on={stage.phase === 'object' && current && !stage.cine} bind:this={tapeEl} aria-hidden="true">
 	<b>{tapeValue}</b> до моря
 </div>
 

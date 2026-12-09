@@ -15,7 +15,9 @@ export const stage = $state({
 	/** 0..1 how much a story interlude covers the screen (map labels step back) */
 	inter: 0,
 	/** home page scrolled past the story into the info sheet: map UI steps away */
-	sheet: false
+	sheet: false,
+	/** a film scene is playing (sunrise, walk): map labels and site chrome step away */
+	cine: false
 });
 
 /** Imperative handle to the scene API (set by <Stage>). */

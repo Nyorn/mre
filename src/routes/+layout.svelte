@@ -47,7 +47,7 @@
 {:else}
 <Stage properties={data.properties} />
 
-<header class:solid={(y > 40 && page.url.pathname !== '/') || stage.sheet}>
+<header class:solid={(y > 40 && page.url.pathname !== '/') || stage.sheet} class:cine={stage.cine}>
 	<a class="mark" href="/" aria-label="Sea Estate, на главную"><Logo /></a>
 	<nav aria-label="Основное">
 		<ul>
@@ -95,7 +95,9 @@
 		align-items: flex-start;
 		padding: 22px var(--gutter);
 		pointer-events: none;
-		transition: background-color 0.4s var(--ease);
+		transition:
+			background-color 0.4s var(--ease),
+			opacity 0.9s var(--ease);
 	}
 	header.solid {
 		background: rgba(6, 19, 26, 0.82);
@@ -171,5 +173,9 @@
 		nav li:nth-child(2) {
 			display: none;
 		}
+	}
+	header.cine {
+		opacity: 0;
+		pointer-events: none;
 	}
 </style>
