@@ -3154,6 +3154,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 	composer.addPass(grade);
 	const _sunP = new THREE.Vector3();
 	let cineK = 0;
+	const HOME_K = 0.5; // the coast map: same film, lighter (text sits over it)
 	const _frus = new THREE.Frustum(), _fm = new THREE.Matrix4(), _bs = new THREE.Sphere();
 	let usePost = true;
 	const look = new THREE.Vector3(), ndc = new THREE.Vector3(), fwd = new THREE.Vector3();
@@ -3276,7 +3277,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				const near = phase === 'object' || phase === 'flying' ? 1 : 0;
 				const shot = walking || sunPlay || sunCam ? 1 : 0;
 				const G = grade.uniforms;
-				G.uK.value += ((lookMode ? near * (0.55 + 0.45 * shot) : 0) - G.uK.value) * (1 - Math.exp(-dt * 2));
+				G.uK.value += ((lookMode ? (near ? 0.55 + 0.45 * shot : HOME_K) : 0) - G.uK.value) * (1 - Math.exp(-dt * 2)); // the map gets the same film, lighter
 				G.uMode.value = lookMode;
 				G.uTime.value = time;
 				if (lookMode === 2) {
