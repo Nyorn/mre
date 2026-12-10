@@ -1,4 +1,5 @@
 <script>
+	import Viz from '#lib/Viz.svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
 	import { formatDistance } from '#lib/geo/math.js';
 	import LeadForm from '#lib/LeadForm.svelte';
@@ -9,7 +10,8 @@
 	const words = ['Болгарское', 'побережье', 'ближе,', 'чем', 'кажется'];
 	const eur = (n) => `${n.toLocaleString('ru-RU')} €`;
 	// the nearest real object proves the "metres, not words" line with its own numbers
-	const proof = $derived([...data.properties].filter((p) => p.ctx?.beach).sort((a, b) => a.sea.meters - b.sea.meters)[0]);
+	const listed = $derived(data.properties.filter((p) => !p.hidden));
+	const proof = $derived([...listed].filter((p) => p.ctx?.beach).sort((a, b) => a.sea.meters - b.sea.meters)[0]);
 	let storyEl = $state();
 	/** 0..1: how far the page has scrolled past the story into the info sheet */
 	let past = $state(0);
@@ -168,7 +170,7 @@
 		<small class="k">Объекты</small>
 		<h2 id="oh">Сейчас в продаже</h2>
 		<ul class="cards">
-			{#each data.properties as p (p.slug)}
+			{#each listed as p (p.slug)}
 				{@const ph = p.media?.photos?.[0]}
 				<li>
 					<a href="/objects/{p.slug}">
@@ -199,6 +201,8 @@
 			{/each}
 		</ol>
 	</section>
+
+	<Viz name="coast-morning" cls="band" alt="Песчаный пляж и курортный городок на болгарском побережье ранним утром" w={1920} h={823} />
 
 	<section class="blk two" aria-labelledby="ch">
 		<div>
@@ -301,7 +305,7 @@
 	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? 'Скрыть' : 'Объекты'}</button>{/if}
 	<h2 id="objh">Объекты на карте</h2>
 	<ol>
-		{#each data.properties as p (p.slug)}
+		{#each listed as p (p.slug)}
 			<li>
 				<a href="/objects/{p.slug}">
 					<span class="t">{p.title}</span>
@@ -1204,5 +1208,12 @@
 			bottom: auto;
 			top: 96px;
 		}
+	}
+	.more :global(figure.band) {
+		height: clamp(240px, 40vw, 560px);
+		width: 100vw;
+		margin: 40px 0 40px calc(50% - 50vw); /* full bleed */
+		mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent), linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+		mask-composite: intersect;
 	}
 </style>

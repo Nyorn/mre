@@ -3193,7 +3193,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		updateSea(dt);
 		if (typeof updateCars === 'function') updateCars(dt);
 		if (current?.updateLife && current.tile?.grp.visible) current.updateLife(dt, time);
-		for (const mk of marks) if (mk.tile?.grp.visible) { mk.beam.visible = false; mk.sparks.visible = false; } else if (!mk.ctx || mk !== current) { mk.beam.visible = true; mk.sparks.visible = true; }
+		for (const mk of marks) if (mk.tile?.grp.visible) { mk.beam.visible = false; mk.sparks.visible = false; } else if (!mk.ctx || mk !== current) { mk.beam.visible = mk.sparks.visible = !mk.p.hidden || mk === current; } // unlisted (demo) objects: no marker on the map
 		{
 			// map-scale boats are giants next to the detailed tile: keep them out of it
 			const H = U.uHole.value, on = U.uHoleK.value > 0.5;
@@ -3306,7 +3306,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			const hi = current === m ? 1 : 0;
 			m.ring.material.uniforms.uHi.value += (hi - m.ring.material.uniforms.uHi.value) * 0.05;
 			m.ring.scale.setScalar(Math.max(0.28, cd * 0.022) * (m.ctx && current === m ? 0.35 : 1));
-			m.ring.visible = !(current === m && (walking || sunCam || viewing)); // film shots: no map marker blooming in the frame
+			m.ring.visible = !(current === m && (walking || sunCam || viewing)) && (!m.p.hidden || current === m); // film shots: no map marker blooming in the frame
 			const su = m.sparks.material.uniforms;
 			su.uHi.value = m.ring.material.uniforms.uHi.value;
 			su.uH.value = cd * 0.06;

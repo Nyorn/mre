@@ -1,4 +1,5 @@
 <script>
+	import Viz from '#lib/Viz.svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
 	$effect(() => {
 		stage.dim = 0.78;
@@ -29,6 +30,7 @@
 	<p class="kicker">Как купить</p>
 	<h1>Пять шагов до ключей</h1>
 	<p class="draft">Черновик: цифры и порядок проверяются болгарским юристом перед публикацией.</p>
+	<Viz name="keys-terrace" cls="hero" eager alt="Ключи от квартиры и нотариальный документ на столе у моря" w={1920} h={823} />
 
 	<ol class="steps">
 		{#each steps as [t, d], i}
@@ -129,5 +131,10 @@
 		.steps p {
 			grid-column: 2;
 		}
+	}
+	.page :global(.hero) {
+		width: 100%;
+		aspect-ratio: 21 / 9;
+		border-radius: 6px;
 	}
 </style>

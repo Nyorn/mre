@@ -44,6 +44,7 @@
 	const groups = $derived.by(() => {
 		const g = new Map();
 		properties.forEach((p, i) => {
+			if (p.hidden) return; // unlisted (demo): reachable by link only
 			if (!g.has(p.place)) g.set(p.place, { place: p.place, idx: i, items: [] });
 			g.get(p.place).items.push(p);
 		});

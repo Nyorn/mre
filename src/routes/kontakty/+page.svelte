@@ -1,4 +1,5 @@
 <script>
+	import Viz from '#lib/Viz.svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
 	import LeadForm from '#lib/LeadForm.svelte';
 	import { CONTACTS } from '#lib/contacts.js';
@@ -24,6 +25,7 @@
 		<li><span>Почта</span><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
 	</ul>
 </article>
+<Viz name="terrace-evening" cls="side" alt="Терраса с видом на море вечером" w={1817} h={2272} caption="визуализация" />
 
 <style>
 	.page {
@@ -73,5 +75,21 @@
 	}
 	.contacts a:hover {
 		color: var(--accent);
+	}
+	/* wide screens: the photo stands to the right of the form, fading into the page */
+	:global(figure.viz.side) {
+		display: none;
+	}
+	@media (min-width: 1200px) {
+		:global(figure.viz.side) {
+			display: block;
+			position: fixed;
+			top: 0;
+			right: 0;
+			bottom: 0;
+			width: min(40vw, 720px);
+			z-index: 0;
+			mask-image: linear-gradient(to right, transparent, #000 30%);
+		}
 	}
 </style>

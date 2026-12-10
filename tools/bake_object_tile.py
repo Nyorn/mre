@@ -83,10 +83,16 @@ def coast_mask():
         if e.get("tags", {}).get("natural") == "coastline" and e.get("geometry"):
             cd.line([P(g["lat"], g["lon"]) for g in e["geometry"]], fill=128, width=3); n += 1
     if not n: return None
-    # seed: the most seaward edge pixel (DEM lowest along the east edge)
-    seeds = [(TEX - 2, y) for y in range(8, TEX - 8, 64)]
+    # seeds: tile-edge pixels that the DEM says are at sea level (an edge can be half land, half sea)
+    E = [(x, y) for t in range(8, TEX - 8, 32) for (x, y) in ((TEX - 2, t), (1, t), (t, 1), (t, TEX - 2))]
+    seeds = [(x, y) for (x, y) in E if heights[min(HN - 1, y * HN // TEX)][min(HN - 1, x * HN // TEX)] <= 0.2]
     for sx, sy in seeds:
         if cm.getpixel((sx, sy)) == 0: ImageDraw.floodfill(cm, (sx, sy), 255)
+    # the object stands on land: if the flood reached it, the coastline leaked — don't trust it
+    ox, oy = (int(round(v)) for v in P(LAT, LON))
+    if cm.getpixel((min(TEX - 1, max(0, ox)), min(TEX - 1, max(0, oy)))) == 255:
+        print("coastline mask leaked to the object, falling back to DEM")
+        return None
     return cm.point(lambda v: 0 if v == 255 else 255)
 CM = None
 land = Image.new("L", (TEX, TEX), 0)

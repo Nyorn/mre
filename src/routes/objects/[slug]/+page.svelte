@@ -175,6 +175,7 @@
 <svelte:head>
 	<title>{p.title}, {formatDistance(p.sea.meters)} до моря · Sea Estate</title>
 	<meta name="description" content="{p.title}, {p.place}. {p.area ? `${p.area} м², ` : ''}{price}. {p.line} До моря {formatDistance(p.sea.meters)}." />
+	{#if p.hidden}<meta name="robots" content="noindex, nofollow" />{/if}
 	<meta property="og:type" content="article" />
 	<meta property="og:title" content="{p.title}, {price}, {formatDistance(p.sea.meters)} до моря" />
 	<meta property="og:description" content="{p.place}. {p.line}" />
@@ -224,6 +225,8 @@
 				{#if photoOn}
 					{#if concept}
 						Визуализация: настоящий кадр с террасы в центре, остальное достроено нейросетью. Так будет выглядеть панорама 360°, снятая с этой террасы. Потяните, чтобы осмотреться.
+					{:else if p.demo}
+						Вид с {floorN} этажа: в центре — визуализация вида с террасы (демо), по краям — модель по рельефу и застройке OpenStreetMap. У реального объекта здесь будет настоящее фото.
 					{:else}
 						Вид с {floorN} этажа: в центре — настоящее фото с террасы ({p.pano.note}), по краям — модель по рельефу и застройке OpenStreetMap.
 					{/if}
@@ -282,6 +285,7 @@
 		{#if photos.length}
 			<section class="gallery" aria-label="Фотографии">
 				<h2>Фото <span>{photos.length}</span></h2>
+				{#if p.demo}<p class="viz">Визуализации, созданные нейросетью для демонстрации подачи. Это не фото реального объекта.</p>{/if}
 				<div class="grid">
 					{#each photos as ph, i}
 						<button class:wide={i === 0} onclick={() => (open = i)} aria-label="Открыть фото {i + 1}">
@@ -425,7 +429,7 @@
 		<button class="nav prev" aria-label="Предыдущее" onclick={() => step(-1)}>←</button>
 		<button class="nav next" aria-label="Следующее" onclick={() => step(1)}>→</button>
 		<button class="x" aria-label="Закрыть" onclick={() => (open = -1)}>✕</button>
-		<span class="cnt">{open + 1} / {photos.length}</span>
+		<span class="cnt">{open + 1} / {photos.length}{#if p.demo} · визуализация{/if}</span>
 	</div>
 {/if}
 
@@ -1113,5 +1117,10 @@
 			top: auto;
 			bottom: 11vh;
 		}
+	}
+	.viz {
+		margin: -6px 0 14px;
+		font-size: 13px;
+		color: var(--muted);
 	}
 </style>
