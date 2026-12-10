@@ -2272,7 +2272,7 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 					float x=(r/f)/uTanH, y=(d.y/length(vec2(f,r)))/uTanV;
 					uv=vec2(x*.5+.5, (1.-uHor)+y*.5);
 					// soft frame: the photo melts into the model at its edges
-					a=smoothstep(1.,.72,abs(x))*smoothstep(0.,.14,uv.y)*smoothstep(1.,.86,uv.y);
+					a=smoothstep(1.,.72,abs(x))*smoothstep(0.,.06,uv.y)*smoothstep(1.,.94,uv.y);
 				}
 				if(a*uOp<.003) discard;
 				gl_FragColor=vec4(texture2D(uTex,uv).rgb*.92, a*uOp);
@@ -2362,6 +2362,19 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			removeEventListener('pointercancel', pu);
 			lookOff = null;
 		};
+	}
+	// flat photo: the lens that keeps the whole frame inside the photo (k = how far the dissolve is)
+	function panoFit() {
+		if (!panoMesh) return null;
+		const u = panoMat.uniforms;
+		if (u.uEq.value > 0.5 || u.uOp.value <= 0) return null;
+		const tV = u.uTanV.value, tH = u.uTanH.value, asp = camera.aspect;
+		const hMax = Math.atan(0.76 * tH);
+		let vh = Math.min(THREE.MathUtils.degToRad(21), Math.atan(0.85 * tV));
+		vh = Math.min(vh, Math.atan(Math.tan(hMax - 0.03) / asp));
+		const hh = Math.atan(Math.tan(vh) * asp);
+		// aim at the photo's centre; portrait screens pan slowly across its width
+		return { k: u.uOp.value, fov: THREE.MathUtils.radToDeg(2 * vh), tanP: 2 * (u.uHor.value - 0.5) * tV, sway: Math.max(0, hMax - hh) * 0.85 };
 	}
 	function hidePano(now = false) {
 		lookOff?.();
@@ -2691,7 +2704,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			gsap.to(U.uRibbon, { value: 1, duration: 0.8 });
 			if (m.ctx) {
 				sunAzRest = azFromNorth(m.p.ctx.sun[new Date().getMonth()].az);
-				loadTile(m);
+				// don't fly down onto the coarse map and pop the relief in after landing: wait for the tile (capped)
+				const tp = loadTile(m);
+				if (!instant && m.tile === null) await Promise.race([tp, new Promise((r) => setTimeout(r, 8000))]);
+				if (current !== m) return;
 			}
 			sunTo(m.p.mood, instant ? 0 : 3.2);
 			const op = objectPose(m);
@@ -3239,10 +3255,22 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		}
 		if (viewing && !tween?.isActive()) {
 			const lk = viewing.look;
-			const a = lk ? lk.yaw : Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * (viewing.sway ?? (lookMode === 2 ? 0.12 : 0.32));
+			const fit = panoFit();
+			const sway = fit ? fit.sway : (viewing.sway ?? (lookMode === 2 ? 0.12 : 0.32));
+			const a = lk ? lk.yaw : Math.sin((performance.now() / 1000 - viewing.t) * 0.09) * sway;
 			const d = viewing.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a);
-			target.copy(viewing.pos).addScaledVector(d, 0.8).setY(viewing.pos.y - 0.012 + (lk ? Math.tan(lk.pitch) * 0.8 : 0));
+			const dy = fit ? THREE.MathUtils.lerp(-0.012, fit.tanP * 0.8, fit.k) : -0.012;
+			target.copy(viewing.pos).addScaledVector(d, 0.8).setY(viewing.pos.y + dy + (lk ? Math.tan(lk.pitch) * 0.8 : 0));
 			camera.position.copy(viewing.pos);
+		}
+		{
+			// a flat terrace photo fills the frame: narrow the lens to the photo as it dissolves in
+			const fit = panoFit();
+			const fov = fit ? THREE.MathUtils.lerp(42, fit.fov, fit.k) : 42;
+			if (Math.abs(camera.fov - fov) > 0.01) {
+				camera.fov = fov;
+				camera.updateProjectionMatrix();
+			}
 		}
 		if (current?.groundAt && (phase === 'object' || phase === 'flying')) {
 			const g = current.groundAt(camera.position.x, camera.position.z);

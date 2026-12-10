@@ -130,7 +130,7 @@ export const properties = [
 		demo: true,
 		hidden: true,
 		pano: { src: '/objects/demo-sveti-vlas/pano.jpg', type: 'flat', hfov: 72, horizon: 0.515, note: 'визуализация' },
-		viewAz: 78,
+		viewAz: 135,
 		title: 'Двухкомнатный апартамент у марины',
 		place: 'Святой Влас',
 		type: 'Апартамент',
