@@ -1,344 +1,1231 @@
 <script>
+	import Viz from '#lib/Viz.svelte';
+	import { stage } from '#lib/stage/state.svelte.js';
+	import { formatDistance } from '#lib/geo/math.js';
+	import LeadForm from '#lib/LeadForm.svelte';
+	import { CONTACTS } from '#lib/contacts.js';
+	import SiteFooter from '#lib/SiteFooter.svelte';
 
-	import Preloader from '$lib/Preloader.svelte';
-	import FeedbackForm from '$lib/FeedbackForm.svelte';
-	import InfoBlock from '$lib/InfoBlock.svelte';
-	import { onMount } from 'svelte';
-	import '@splidejs/svelte-splide/css/splide.min.css';
-	import '@splidejs/splide/css';
-	import { loading } from '$lib/store.js';
-	import { getContext, setContext } from 'svelte';
-
-	let alwaysShowPreloader = true; // Новая переменная состояния для контроля прелоадера
-
-	let contentVisible = false;
-	let splide;
-	let currentSlide = 0;
-
-
-	const overlaysContent = [
-		{
-			title: 'Погружение в райскую природу:',
-			paragraph: 'Инвестируйте в свой уголок среди изумрудных гор и бескрайних пляжей Черного моря.',
-			button: 'Подробнее',
-			link: 'https://sea-estate.com/objects'
-		},
-		{
-			title: 'Разнообразие недвижимости:',
-			paragraph: 'От стильных апартаментов до вилл с потрясающим видом на море - мы предлагаем разнообразие вариантов, чтобы воплотить ваши мечты в реальность.',
-			button: 'Подробнее',
-			link: 'https://sea-estate.com/objects'
-		},
-		{
-			title: 'Инвестиции с умом: ',
-			paragraph: 'Наша команда экспертов поможет вам сделать выгодные инвестиции в болгарскую недвижимость, обеспечивая стабильный доход и рост капитала.',
-			button: 'Подробнее',
-			link: 'https://sea-estate.com/objects'
-		},
-		{
-			title: 'Простой процесс сделки: ',
-			paragraph: 'Мы делаем покупку недвижимости в Болгарии легкой и прозрачной. Надежное сопровождение сделки от начала до конца.',
-			button: 'Подробнее',
-			link: 'https://sea-estate.com/objects'
-		},
-		{
-			title: 'Обретите свой уголок под солнцем с нами.',
-			paragraph: 'Выберите Болгарию для вашего нового дома или инвестиций! ',
-			button: 'Подробнее',
-			link: 'https://sea-estate.com/objects'
-		}
+	let { data } = $props();
+	const words = ['Болгарское', 'побережье', 'ближе,', 'чем', 'кажется'];
+	const eur = (n) => `${n.toLocaleString('ru-RU')} €`;
+	// the nearest real object proves the "metres, not words" line with its own numbers
+	const listed = $derived(data.properties.filter((p) => !p.hidden));
+	const proof = $derived([...listed].filter((p) => p.ctx?.beach && !p.demo).sort((a, b) => a.sea.meters - b.sea.meters)[0]);
+	let storyEl = $state();
+	/** 0..1: how far the page has scrolled past the story into the info sheet */
+	let past = $state(0);
+	const listOn = $derived(stage.phase === 'over' || !stage.webgl);
+	let scrolled = $state(0);
+	let listOpen = $state(false);
+	$effect(() => {
+		if (!stage.explore) listOpen = false;
+	});
+	// the headline is painted with the loader (over the curtain) and stays put as the scene appears behind it:
+	// readable at once on slow phones, and the page's largest text paints in ~1 s instead of after the 3D load
+	let early = $state(stage.phase === 'loading'); // true in the prerendered HTML: the words animate before JS
+	$effect(() => {
+		if (stage.phase === 'loading' && scrolled < 0.08) early = true;
+	});
+	const heroOn = $derived(
+		((['intro', 'turn', 'over'].includes(stage.phase) && !stage.explore) || !stage.webgl) && scrolled < 0.08
+	);
+	const DAY = [
+		{ name: 'Рассвет', time: '06:10', at: 0 },
+		{ name: 'День', time: '13:00', at: 0.34 },
+		{ name: 'Закат', time: '19:40', at: 0.68 },
+		{ name: 'Ночь', time: '23:30', at: 1 }
 	];
-	const images = [
-		'https://images.ctfassets.net/31g2btibassa/2C5LnBXILzwiuLyLqXZSOW/f8f3b3f9bc94c38b5d1802074b238032/8.avif',
-		'https://images.ctfassets.net/31g2btibassa/667lBEWzae2sxYHIByfVOX/183209fa433dbf633b527c09118fa59f/9.avif',
-		'https://images.ctfassets.net/31g2btibassa/5rqygkYnMRWV6SrFF99QV3/52b7097d451ba286d9562728839a4103/11-1-scaled.avif',
-		'https://images.ctfassets.net/31g2btibassa/2vX2EWllBrw5VA9WeMlQ9q/b3ac2ce275b88f1c46abee6e232227e7/burgas.avif',
-		'https://images.ctfassets.net/31g2btibassa/5axiBgylT6tNsCoa8Es4Gs/07491832211dd7b7392bc058c3871b78/7.avif',
-
-	];
-
-	function preloadImages() {
-		return Promise.all(
-			images.map((src) => {
-				return new Promise((resolve, reject) => {
-					const img = new Image();
-					img.src = src;
-					img.onload = resolve;
-					img.onerror = reject;
-				});
-			})
-		);
+	// interludes between chapters: local progress 0..1 while the camera travels from one time of day to the next
+	const seg = (k) => Math.min(1, Math.max(0, (scrolled - DAY[k].at) / (DAY[k + 1].at - DAY[k].at)));
+	const bell = (x) => Math.max(0, Math.min(1, 1 - Math.abs(x - 0.5) / 0.3)) ** 1.5;
+	const lerpTime = (a, b, x) => {
+		const [ah, am] = a.split(':').map(Number), [bh, bm] = b.split(':').map(Number);
+		const m = Math.round(ah * 60 + am + (bh * 60 + bm - ah * 60 - am) * x);
+		return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+	};
+	const storyOn = $derived(stage.phase === 'over' && stage.webgl && !stage.explore);
+	const i0 = $derived(seg(0)), i1 = $derived(seg(1)), i2 = $derived(seg(2));
+	const interAmt = $derived(storyOn ? Math.max(bell(i0), bell(i1), bell(i2)) : 0);
+	$effect(() => {
+		stage.inter = interAmt;
+		return () => (stage.inter = 0);
+	});
+	const active = $derived(DAY.reduce((b, d, i) => (Math.abs(d.at - scrolled) < Math.abs(DAY[b].at - scrolled) ? i : b), 0));
+	// time of day follows the story only; the info sheet below keeps the night and dims it
+	const storyMax = () => (storyEl ? storyEl.offsetTop + storyEl.offsetHeight - innerHeight : 0);
+	function onScroll() {
+		const max = storyMax();
+		scrolled = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
+		past = max > 0 ? Math.min(1, Math.max(0, (scrollY - max) / (innerHeight * 0.6))) : 0;
+		stage.day = scrolled;
+		stage.dim = past * 0.84;
+		stage.sheet = past > 0.05;
 	}
-
-	// Инициализируем слайдер после монтирования компонента
-	onMount(async () => {
-		loading.set(true); // Явно устанавливаем состояние загрузки
-		document.body.style.overflow = 'hidden';
-		try {
-			await preloadImages();
-		} catch (error) {
-			console.error('Ошибка при загрузке изображений:', error);
-		}
-		setTimeout(() => {
-			loading.set(false); // Скрываем прелоадер после 2 секунд
-			document.body.style.overflow = '';
-		}, 1500);
-
-		// Function to handle hiding of preloader and showing content
-
-
-		// Initialize the Splide carousel
-		setTimeout(() => {
-			if (SplideShaderCarousel && SplideShaderCarousel.shaders && SplideShaderCarousel.shaders.dissolveShader) {
-				const { dissolveShader } = SplideShaderCarousel.shaders;
-				splide = new SplideShaderCarousel('.splide', dissolveShader, {
-					gradient: 'vertical',
-					type: 'fade',
-					height: '90vh',
-					rewind: true,
-					continuous: true,
-					autoplay: true,
-					pauseOnHover: false,
-					arrows: false,
-					speed: 1750,
-					mask: '/wave01.jpg'
-				});
-				splide.on('move', (newIndex) => {
-					currentSlide = newIndex;
-				});
-				splide.mount();
-			} else {
-				console.error('SplideShaderCarousel or dissolveShader is not available');
-			}
-		}, 1000);
-
-		// Cleanup function
+	function jump(at) {
+		scrollTo({ top: at * storyMax(), behavior: 'smooth' });
+	}
+	$effect(() => {
+		stage.dim = 0;
+		onScroll();
 		return () => {
-			document.body.style.overflow = '';
-			window.removeEventListener('load', handleContentLoaded);
+			stage.day = 0;
+			stage.dim = 0;
+			stage.sheet = false;
 		};
 	});
-
-
+	const services = [
+		['Подбор', 'Предлагаем только то, что проверили сами: расстояние до моря, состояние квартиры, документы и расходы на содержание. Показываем вживую или по видеосвязи.'],
+		['Проверка', 'Нотариальный акт собственника, справка об обременениях из Имущественного регистра, кадастровая схема, а для новостроек ещё и документ о вводе в эксплуатацию. Если с документами что-то не так, скажем сразу.'],
+		['Документы для иностранца', 'ЛНЧ, банковский счёт в Болгарии, переводы, нотариальная доверенность, регистрация в BULSTAT в течение 7 дней после сделки.'],
+		['Сделка', 'Предварительный договор, задаток, нотариальный акт. В тот же день нотариус подаёт акт в Имущественный регистр, а мы следим, чтобы регистрация прошла.'],
+		['После ключей', 'Местный налог и такса за мусор, вода, свет, интернет, договор с управляющей компанией комплекса. Если хотите, возьмём на себя управление и сдачу в аренду.']
+	];
+	const costs = [
+		['Местный налог на переход права', '2–2,5 %', 'зависит от общины'],
+		['Нотариус', 'около 1 %', ''],
+		['Регистрация в Имущественном регистре', '0,1 %', ''],
+		['Переводы и доверенность', '⟦по факту⟧', ''],
+		['Наши услуги', '0 € для покупателя', 'по объектам из каталога']
+	];
+	const faq = [
+		['Может ли иностранец купить квартиру?', 'Да. Квартиры и дома иностранцы покупают без ограничений, на своё имя.'],
+		['А дом с землёй?', 'Граждане ЕС покупают землю на своё имя. Для остальных землю под домом оформляем на болгарскую фирму (ЕООД), её регистрацию возьмём на себя.'],
+		['Нужно ли приезжать на сделку?', 'Нет. Объект покажем по видео, а подписать можно по нотариальной доверенности.'],
+		['Сколько стоит содержание?', 'Ежегодный налог на недвижимость и такса за мусор, а в комплексах ещё и взнос за обслуживание. По каждому объекту называем сумму заранее.'],
+		['Можно ли сдавать квартиру?', 'Да. Подскажем, как оформить сдачу, и при желании возьмём управление на себя.']
+	];
+	const sofia = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit', hour12: false });
+	const sofiaHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Sofia', hour: 'numeric', hour12: false }).format(new Date()));
+	let nowBg = $state('');
+	let open = $state(true);
+	$effect(() => {
+		const tick = () => {
+			nowBg = sofia.format(new Date());
+			const h = sofiaHour();
+			open = h >= 9 && h < 20;
+		};
+		tick();
+		const t = setInterval(tick, 30000);
+		return () => clearInterval(t);
+	});
 </script>
+
 <svelte:head>
-
-
-	<title>Sea Real Estate: Элитная Недвижимость на Первой Линии Моря в Болгарии</title>
-
-	<meta name="description"
-				content="Sea Real Estate предлагает эксклюзивную недвижимость в туристических зонах Болгарии. Лучшие предложения на первой и второй линии от моря. Узнайте больше!" />
-
-	<script src="https://unpkg.com/three@0.140.2/build/three.min.js"></script>
-	<script src="/splide-shader-carousel.min.js" defer></script>
+	<title>Квартиры и дома у моря в Болгарии · Sea Estate</title>
+	<meta property="og:title" content="Квартиры и дома у моря в Болгарии · Sea Estate" />
+	<meta property="og:description" content="Квартиры и дома у Чёрного моря. Подбираем жильё, проверяем документы и сопровождаем сделку до получения ключей." />
+	<meta
+		name="description"
+		content="Квартиры и дома у Чёрного моря в Болгарии. Подбираем жильё под ваши пожелания, проверяем документы, помогаем с ЛНЧ и сопровождаем сделку до получения ключей. У каждого объекта указано расстояние до моря."
+	/>
 </svelte:head>
 
-
-<section class="splide" aria-label="Splide Shader Carousel Example" class:loaded={!loading}>
-	<div class="splide__track">
-		<ul class="splide__list">
-			<li class="splide__slide"><img
-				src="https://images.ctfassets.net/31g2btibassa/2C5LnBXILzwiuLyLqXZSOW/f8f3b3f9bc94c38b5d1802074b238032/8.avif"
-				alt="Image 1" class="w-full" /></li>
-			<li class="splide__slide"><img
-				src="https://images.ctfassets.net/31g2btibassa/667lBEWzae2sxYHIByfVOX/183209fa433dbf633b527c09118fa59f/9.avif" loading="lazy"
-				alt="Image 2" class="w-full" /></li>
-			<li class="splide__slide"><img
-				src="https://images.ctfassets.net/31g2btibassa/5rqygkYnMRWV6SrFF99QV3/52b7097d451ba286d9562728839a4103/11-1-scaled.avif" loading="lazy"
-				alt="Image 3" class="w-full" /></li>
-			<li class="splide__slide"><img
-				src="https://images.ctfassets.net/31g2btibassa/2vX2EWllBrw5VA9WeMlQ9q/b3ac2ce275b88f1c46abee6e232227e7/burgas.avif" loading="lazy"
-				alt="Image 4" class="w-full" /></li>
-			<li class="splide__slide"><img
-				src="https://images.ctfassets.net/31g2btibassa/5axiBgylT6tNsCoa8Es4Gs/07491832211dd7b7392bc058c3871b78/7.avif" loading="lazy"
-				alt="Image 5" class="w-full" /></li>
-		</ul>
-	</div>
-	<div class="overlay"
-			 style={`left: ${currentSlide * (100 / (overlaysContent.length - 1))}%; transform: translateX(-${currentSlide === 0 ? 0 : currentSlide === overlaysContent.length - 1 ? 500 : 250}px);`}>
-		<h2>{overlaysContent[currentSlide].title}</h2>
-		<div class="divider"></div>
-		<p>{overlaysContent[currentSlide].paragraph}</p>
-		<a href="{overlaysContent[currentSlide].link}" class="learn-more">
-			{overlaysContent[currentSlide].button}
-			<span class="arrow-right"></span>
-		</a>
-
-
-	</div>
-	<div class="progress-bar" />
+<section class="hero" class:early class:loading={stage.curtain} class:on={heroOn || (stage.explore && scrolled < 0.08)} class:aside={stage.explore} style:--base={stage.phase === 'intro' ? '0.9s' : '0.05s'} aria-labelledby="h">
+	<h1 id="h" data-avoid={heroOn ? '' : undefined}>
+		{#each words as w, i}
+			<span class="w" style:--i={i}><span>{w}</span></span>{' '}
+		{/each}
+	</h1>
+	<p>Квартиры и дома у Чёрного моря. Подбираем жильё под ваши пожелания, проверяем документы и сопровождаем сделку от первого знакомства до получения ключей.</p>
+	<a class="cta hcta" href="#zayavka">Подобрать жильё</a>
 </section>
 
-<InfoBlock />
-<FeedbackForm />
+<svelte:window onscroll={onScroll} onresize={onScroll} />
 
+<div class="story" bind:this={storyEl} class:on={stage.phase === 'over' || !stage.webgl} class:aside={stage.explore}>
+	<div class="gap" aria-hidden="true"></div>
+	<section class="chapter c1" aria-labelledby="c1">
+		<small>День · выбор берега</small>
+		<h2 id="c1">Поможем выбрать город</h2>
+		<p>
+			Побережье Болгарии тянется на 378 км. На севере скалы и тихие бухты, в центре курорты и марины, на юге длинные
+			пляжи и старые города. Расскажите, как собираетесь жить у моря, и мы предложим одно-два подходящих места.
+		</p>
+	</section>
+	<div class="gap" aria-hidden="true"></div>
+	<section class="chapter c2" aria-labelledby="c2">
+		<small>Закат · честный метраж</small>
+		<h2 id="c2">Сколько на самом деле идти до моря</h2>
+		<p>
+			«Первой линией» в объявлениях называют даже дом через три улицы. Поэтому у каждого нашего объекта указано
+			расстояние до воды по прямой и время до пляжа пешком.{#if proof}{' '}Например, {proof.title[0].toLowerCase() + proof.title.slice(1)} в {proof.place === 'Обзор' ? 'Обзоре' : proof.place}: {formatDistance(proof.sea.meters)} до воды и {proof.ctx.beach.min} минут до пляжа.{/if}
+		</p>
+	</section>
+	<div class="gap" aria-hidden="true"></div>
+	<section class="chapter c3" aria-labelledby="c3">
+		<small>Ночь · до ключей</small>
+		<h2 id="c3">Документы проверим сами</h2>
+		<p>
+			Проверим собственника и обременения, оформим ЛНЧ и счёт в банке, договоримся с нотариусом и проследим за
+			регистрацией. Приезжать необязательно: подписать можно по нотариальной доверенности. После сделки переоформим
+			коммунальные договоры и, если нужно, поможем сдавать квартиру.
+		</p>
+		<a class="cta" href="#uslugi">Что входит в сопровождение ↓</a>
+	</section>
+</div>
+
+<div class="more" class:on={past > 0.02}>
+	<section id="obekty" class="blk" aria-labelledby="oh">
+		<small class="k">Объекты</small>
+		<h2 id="oh">Сейчас в продаже</h2>
+		<ul class="cards">
+			{#each listed as p (p.slug)}
+				{@const ph = p.media?.photos?.[0]}
+				<li>
+					<a href="/objects/{p.slug}">
+						{#if ph}<img src={ph.src} alt="" width={ph.w} height={ph.h} loading="lazy" decoding="async" />{/if}
+						<span class="pl">{p.place}{#if p.highlights?.includes('Без комиссии для покупателя')}{' '}· без комиссии для покупателя{/if}</span>
+						<b>{p.title}{#if p.demo}{' '}<span class="demo-tag">демо</span>{/if}</b>
+						<span class="pr">{p.price ? eur(p.price) : 'Цена по запросу'}{#if p.price && p.area}<em>{p.area} м² · {eur(Math.round(p.price / p.area))} за м²</em>{/if}</span>
+						<span class="sea"><i></i>{formatDistance(p.sea.meters)} до моря{#if p.ctx?.beach}{' '}· {p.ctx.beach.min} мин пешком до пляжа{/if}</span>
+					</a>
+				</li>
+			{/each}
+			<li class="ask">
+				<a href="#zayavka">
+					<b>Не нашли своё?</b>
+					<span>Напишите город, бюджет и зачем покупаете: жить, отдыхать или сдавать. Пришлём подборку с теми же цифрами: цена, расстояние до моря, расходы.</span>
+					<span class="go">Получить подборку →</span>
+				</a>
+			</li>
+		</ul>
+	</section>
+
+	<section id="uslugi" class="blk" aria-labelledby="sh">
+		<small class="k">Услуги</small>
+		<h2 id="sh">Что входит в сопровождение</h2>
+		<ol class="svc">
+			{#each services as [t, d], i}
+				<li><span class="n">{String(i + 1).padStart(2, '0')}</span><h3>{t}</h3><p>{d}</p></li>
+			{/each}
+		</ol>
+	</section>
+
+	<Viz name="coast-morning" cls="band" alt="Песчаный пляж и курортный городок на болгарском побережье ранним утром" w={1920} h={823} />
+
+	<section class="blk two" aria-labelledby="ch">
+		<div>
+			<small class="k">Расходы</small>
+			<h2 id="ch">Расходы сверх цены: около 3–4 %</h2>
+			<p class="lead">Ставки меняются, поэтому точную сумму по вашему объекту назовём до задатка.</p>
+			<a class="more-link" href="/kak-kupit">Как проходит покупка по шагам →</a>
+		</div>
+		<dl class="costs">
+			{#each costs as [k, v, note]}
+				<div><dt>{k}{#if note}<em>{note}</em>{/if}</dt><dd class:ph={v.startsWith('⟦')}>{v}</dd></div>
+			{/each}
+		</dl>
+	</section>
+
+	<section class="blk" aria-labelledby="wh">
+		<small class="k">Почему мы</small>
+		<h2 id="wh">Покупку ведёт одна команда</h2>
+		<ul class="why">
+			<li><b class="ph">⟦N⟧ лет</b><span>работаем на побережье</span></li>
+			<li><b class="ph">⟦N⟧</b><span>закрытых сделок</span></li>
+			<li><b>RU · UA · BG · EN</b><span>сопровождаем и переводим документы</span></li>
+			<li><b>По карте</b><span>меряем расстояние до моря у каждого объекта, на глаз не округляем</span></li>
+		</ul>
+	</section>
+
+	<section class="blk two" aria-labelledby="fh">
+		<div>
+			<small class="k">Вопросы</small>
+			<h2 id="fh">Частые вопросы</h2>
+		</div>
+		<div class="faq">
+			{#each faq as [q, a]}
+				<details><summary>{q}</summary><p>{a}</p></details>
+			{/each}
+		</div>
+	</section>
+
+	<section id="zayavka" class="blk two final" aria-labelledby="zh">
+		<div>
+			<small class="k">Заявка</small>
+			<h2 id="zh">Расскажите, что ищете</h2>
+			<p class="lead">Хватит имени и телефона. Перезвоним или напишем в WhatsApp или Telegram, как вам удобнее.</p>
+			<p class="now"><i class:open></i>В Болгарии сейчас {nowBg} · {open ? 'мы на связи' : 'ответим утром, с 9:00'}</p>
+			<ul class="contacts">
+				{#each CONTACTS.phones as c}<li><a href="tel:{c.tel}">{c.text}</a></li>{/each}
+				<li><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
+			</ul>
+		</div>
+		<div class="formbox"><LeadForm subject="Главная — подбор" /></div>
+	</section>
+
+	<SiteFooter />
+</div>
+
+<!-- transitions: one detail per change of light, driven by scroll -->
+<div class="inter" class:on={storyOn} aria-hidden="true">
+	<div class="it sun" style:opacity={bell(i0)} style:--t={i0}>
+		<svg viewBox="0 0 400 210">
+			<path class="arc" d="M10 200 A190 190 0 0 1 390 200" pathLength="1" />
+			<line x1="0" y1="200" x2="400" y2="200" />
+			<g style:transform={`rotate(${-180 + i0 * 90}deg)`} style:transform-origin="200px 200px">
+				<circle cx="390" cy="200" r="9" class="disc" />
+				<circle cx="390" cy="200" r="26" class="halo" />
+			</g>
+		</svg>
+		<b class="clock">{lerpTime('06:10', '13:00', i0)}</b>
+		<span>Солнце встаёт прямо из моря: на востоке здесь только вода</span>
+	</div>
+	<div class="it ruler" style:opacity={bell(i1)} style:--t={i1}>
+		<div class="scale">
+			{#each [['0', 0], ['100 м', 0.1], ['250 м', 0.25], ['500 м', 0.5], ['1 км', 1]] as [l, x]}
+				<i style:left="{x * 100}%" class:hit={i1 * 1.6 - 0.25 > x} class:minor={x === 0.1}><em>{l}</em></i>
+			{/each}
+			<s style:scale="{Math.min(1, Math.max(0, i1 * 1.6 - 0.25))} 1"></s>
+		</div>
+		<b class="clock">{lerpTime('13:00', '19:40', i1)}</b>
+		<span>Метры до воды считаем по реальной береговой линии</span>
+	</div>
+	<div class="it lights" style:opacity={bell(i2)} style:--t={i2}>
+		<div class="counts">
+			<p><b>{Math.round(66688 * Math.min(1, i2 * 1.7)).toLocaleString('ru-RU')}</b><span>домов на макете</span></p>
+			<p><b>{Math.round(2600 * Math.min(1, Math.max(0, i2 * 1.7 - 0.15))).toLocaleString('ru-RU')}</b><span>огней на дорогах</span></p>
+			<p><b>4</b><span>маяка зажигаются</span></p>
+		</div>
+		<b class="clock">{lerpTime('19:40', '23:30', i2)}</b>
+		<span>Побережье включает огни</span>
+	</div>
+</div>
+
+<nav class="day" class:on={stage.phase === 'over' && stage.webgl && !stage.explore && past < 0.3} aria-label="Время суток на макете">
+	{#each DAY as d, i}
+		<button class:act={i === active} aria-pressed={i === active} aria-label="{d.name}, {d.time}" onclick={() => jump(d.at)}>
+			<i></i><span>{d.name}</span><b>{d.time}</b>
+		</button>
+	{/each}
+</nav>
+
+<section class="index" class:on={listOn} style:--inter={interAmt} class:away={scrolled > 0.08 && !stage.explore} class:gone={past > 0.05} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
+	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? 'Скрыть' : 'Объекты'}</button>{/if}
+	<h2 id="objh">Объекты на карте</h2>
+	<ol>
+		{#each listed as p (p.slug)}
+			<li>
+				<a href="/objects/{p.slug}">
+					<span class="t">{p.title}{#if p.demo}{" (демо)"}{/if}</span>
+					<em>{formatDistance(p.sea.meters)} до моря</em>
+				</a>
+			</li>
+		{/each}
+	</ol>
+	<p class="note">Цены и площади взяты из документов, расстояния до моря посчитаны по карте.</p>
+</section>
 
 <style>
-
-	.progress-bar {
-		display: none;
-		position: absolute;
-		top: 50%;
-		left: 0;
-		width: 100%;
-		height: 4px;
-		background-color: white;
-		z-index: 10;
+	/* the story makes <main> tall: let clicks fall through to the map and its labels */
+	:global(main:has(.story)) {
+		pointer-events: none;
 	}
-
-	.divider {
-		height: 4px; /* Невидимый элемент, служащий якорем для выравнивания */
-		width: 100%;
-		background-color: white;
-	}
-
-	.overlay {
-		backdrop-filter: blur(10px);
-		border-radius: 15px;
-		position: absolute;
-		bottom: 50%;
-		background-color: rgba(0, 0, 0, 0.5);
-		padding: 20px;
-		max-width: 500px;
-		width: 500px;
-		margin: auto;
-		text-align: center;
-		transition: left 1s ease;
-		transform: translateX(-50%);
-		min-height: 200px;
-		max-height: 90vh; /* 90% of the viewport height */
-	}
-
-	.overlay h2 {
-		font-size: 32px;
-		line-height: 1.1;
-		margin-bottom: 20px;
-		margin-top: 0;
-		min-height: 40px;
-	}
-
-	.overlay p {
-		font-size: 16px;
-		line-height: 1.5;
-		margin-top: 20px; /* Переопределяем в JS */
-		margin-bottom: 20px;
-	}
-
-
-
-	/* Существующие стили */
-
-	.learn-more {
+	.story {
 		position: relative;
-		padding-left: 50px; /* Пространство для линии слева от текста */
-		padding-right: 40px;
-		padding-top: 5px;
-		padding-bottom: 5px; /* Пространство для стрелки справа от текста */
-		display: inline-block;
-		cursor: pointer;
-		background-color: transparent; /* Фон кнопки */
-		color: white; /* Цвет текста кнопки */
-		text-decoration: none; /* Убираем подчеркивание */
-		border-radius: 5px; /* Скругляем углы */
-		border: #12ad9d solid 2px;
-		margin-top: 10px; /* Отступ сверху */
-		transition: transform 0.4s cubic-bezier(0.75, 0.02, 0.5, 1); /* Плавность анимации перемещения */
-		box-shadow: 0 0 10px 0 #12ad9d;
-	}
-
-	.learn-more::before {
-		content: "";
-		position: absolute;
-		top: 50%;
-		left: -50px; /* Фиксированная позиция линии слева от кнопки */
-		transform: translateY(-50%);
-		width: 45px; /* Ширина линии */
-		height: 2px; /* Высота линии */
-		background: #12ad9d; /* Цвет линии */
-		z-index: -1; /* Линия находится под текстом кнопки */
-		transition: width 0.4s cubic-bezier(0.75, 0.02, 0.5, 1); /* Плавность анимации линии */
-		box-shadow: 0 0 10px 0 #12ad9d;
-	}
-
-	.learn-more::after {
-		content: "";
-		position: absolute;
-		top: 50%;
-		right: 0px;
-		transform: translateY(-50%) translateX(100%);
-		width: 0;
-		height: 18px;
-		background-image: url("data:image/svg+xml,%3Csvg width='42' height='18' viewBox='0 0 42 18' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0.810791 8.67636L40.1891 8.67636M40.1891 8.67636L33.3612 0.892578M40.1891 8.67636L33.3612 16.4601' stroke='%2312ad9d' stroke-width='2'/%3E%3C/svg%3E%0A");
-		background-repeat: no-repeat;
-		background-position: center;
-		background-size: contain;
-		transition: width 0.4s cubic-bezier(0.75, 0.02, 0.5, 1), right 0.4s cubic-bezier(0.75, 0.02, 0.5, 1);
+		z-index: 2;
+		pointer-events: none;
+		padding-top: 100vh;
 		opacity: 0;
-
+		transition: opacity 0.8s var(--ease);
 	}
-
-
-	.learn-more:hover {
-		transform: translateX(-35px); /* Перемещение кнопки влево */
+	.story.on {
+		opacity: 1;
 	}
-
-	.learn-more:hover::before {
-		width: 0; /* Скрываем линию при наведении */
+	.story .chapter > *,
+	section.hero {
+		transition:
+			opacity 0.8s var(--ease),
+			translate 0.9s var(--ease);
 	}
-
-	.learn-more:hover::after {
-		width: 46px; /* Длина стрелки */
-		right: -2px; /* Положение стрелки при наведении */
-		opacity: 1; /* Стрелка видна */
-
+	.story.aside .chapter > *,
+	section.hero.aside {
+		translate: calc(-100% - 2 * var(--gutter)) 0;
+		opacity: 0;
 	}
-
-
-	@media (min-width: 1080px) {
-
-		.progress-bar {
+	.index.on.aside {
+		translate: calc(100% + var(--gutter)) 0;
+	}
+	.tab {
+		position: absolute;
+		left: -46px;
+		top: 0;
+		writing-mode: vertical-rl;
+		rotate: 180deg;
+		padding: 12px 8px;
+		border: 1px solid var(--line);
+		background: rgba(3, 9, 13, 0.6);
+		backdrop-filter: blur(6px);
+		color: var(--ink);
+		font: inherit;
+		font-size: 12px;
+		letter-spacing: 0.12em;
+		cursor: pointer;
+	}
+	.tab:hover {
+		border-color: var(--accent);
+	}
+	.gap {
+		height: 100vh;
+	}
+	.inter {
+		position: fixed;
+		inset: 0;
+		z-index: 2;
+		pointer-events: none;
+		display: grid;
+		place-items: center;
+		opacity: 0;
+		transition: opacity 0.6s var(--ease);
+	}
+	.inter.on {
+		opacity: 1;
+	}
+	.it {
+		grid-area: 1 / 1;
+		display: grid;
+		justify-items: center;
+		gap: 14px;
+		text-align: center;
+		translate: 0 calc((0.5 - var(--t)) * 60px);
+		text-shadow: 0 2px 24px rgba(0, 0, 0, 0.7);
+	}
+	.it::before {
+		content: '';
+		position: absolute;
+		inset: -18% -30%;
+		background: radial-gradient(closest-side, rgba(2, 6, 10, 0.55), transparent);
+		z-index: -1;
+	}
+	.it {
+		position: relative;
+	}
+	.it > span {
+		font-size: 14px;
+		letter-spacing: 0.06em;
+		color: rgba(236, 239, 232, 0.85);
+	}
+	.clock {
+		font-weight: 400;
+		font-size: clamp(64px, 11vw, 150px);
+		line-height: 0.9;
+		letter-spacing: -0.04em;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink);
+	}
+	.sun svg {
+		width: min(420px, 70vw);
+		overflow: visible;
+		margin-bottom: -40px;
+	}
+	.sun .arc {
+		fill: none;
+		stroke: rgba(255, 220, 170, 0.5);
+		stroke-width: 1;
+		stroke-dasharray: 1;
+		stroke-dashoffset: calc(1 - var(--t) * 0.55);
+	}
+	.sun line {
+		stroke: rgba(255, 255, 255, 0.2);
+	}
+	.sun .disc {
+		fill: #ffe2b0;
+	}
+	.sun .halo {
+		fill: rgba(255, 200, 130, 0.18);
+	}
+	.ruler .scale {
+		position: relative;
+		width: min(640px, 80vw);
+		height: 40px;
+		border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+		margin-bottom: 18px;
+	}
+	.ruler s {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: -1px;
+		height: 2px;
+		background: var(--accent);
+		transform-origin: left;
+		box-shadow: 0 0 12px var(--accent);
+	}
+	.ruler i {
+		position: absolute;
+		bottom: 0;
+		width: 1px;
+		height: 12px;
+		background: rgba(255, 255, 255, 0.35);
+		transition: background 0.3s;
+	}
+	.ruler i.hit {
+		background: var(--accent);
+	}
+	.ruler em {
+		position: absolute;
+		bottom: 18px;
+		left: 50%;
+		translate: -50% 0;
+		font-style: normal;
+		font-size: 12px;
+		white-space: nowrap;
+		color: var(--muted);
+		transition: color 0.3s;
+	}
+	.ruler i.hit em {
+		color: var(--ink);
+	}
+	.counts {
+		display: flex;
+		gap: clamp(24px, 5vw, 64px);
+		margin-bottom: 10px;
+	}
+	.counts p {
+		display: grid;
+		gap: 4px;
+		margin: 0;
+	}
+	.counts b {
+		font-weight: 400;
+		font-size: clamp(22px, 2.6vw, 34px);
+		font-variant-numeric: tabular-nums;
+		color: #ffd29a;
+		text-shadow: 0 0 18px rgba(255, 180, 100, 0.5);
+	}
+	.counts span {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.it {
+			translate: none;
+		}
+	}
+	.chapter {
+		min-height: 100vh;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		padding: 0 var(--gutter) clamp(110px, 16vh, 170px);
+		max-width: calc(560px + 2 * var(--gutter));
+	}
+	.chapter {
+		position: relative;
+	}
+	.chapter::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		width: min(760px, 70vw);
+		height: 70%;
+		background: radial-gradient(80% 70% at 15% 75%, rgba(2, 6, 10, 0.62), transparent 70%);
+		pointer-events: none;
+		z-index: -1;
+	}
+	.chapter small {
+		font-size: 11px;
+		letter-spacing: 0.2em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+	.chapter h2 {
+		margin: 12px 0 16px;
+		font-weight: 500;
+		font-size: clamp(34px, 4.6vw, 64px);
+		line-height: 1;
+		letter-spacing: -0.035em;
+		text-shadow: 0 2px 30px rgba(0, 0, 0, 0.6);
+	}
+	.chapter p {
+		font-size: 17px;
+		line-height: 1.55;
+		color: rgba(236, 239, 232, 0.85);
+		text-shadow: 0 1px 14px rgba(0, 0, 0, 0.8);
+		max-width: 470px;
+	}
+	.cta {
+		pointer-events: auto;
+		align-self: flex-start;
+		margin-top: 24px;
+		padding: 13px 20px;
+		border: 1px solid var(--accent);
+		color: var(--ink);
+		text-decoration: none;
+		background: rgba(3, 9, 13, 0.4);
+		backdrop-filter: blur(6px);
+		transition: background 0.3s;
+	}
+	.cta:hover {
+		background: rgba(255, 190, 120, 0.15);
+	}
+	.day {
+		position: fixed;
+		left: 50%;
+		top: 72px;
+		translate: -50% 0;
+		z-index: 9;
+		display: flex;
+		gap: 2px;
+		padding: 4px;
+		border: 1px solid var(--line);
+		background: rgba(3, 9, 13, 0.45);
+		backdrop-filter: blur(8px);
+		border-radius: 999px;
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 0.6s var(--ease);
+	}
+	.day.on {
+		opacity: 1;
+		pointer-events: auto;
+	}
+	.day button {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 6px 12px;
+		border-radius: 999px;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: 12.5px;
+		cursor: pointer;
+		transition:
+			background 0.4s,
+			color 0.4s;
+	}
+	.day button b {
+		display: none;
+		font-weight: 400;
+		font-variant-numeric: tabular-nums;
+		opacity: 0.7;
+	}
+	.day button i {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: currentColor;
+		opacity: 0.6;
+	}
+	.day button.act {
+		background: rgba(255, 190, 120, 0.14);
+		color: var(--ink);
+	}
+	.day button.act b {
+		display: inline;
+	}
+	.day button.act i {
+		background: var(--accent);
+		box-shadow: 0 0 8px var(--accent);
+		opacity: 1;
+	}
+	@media (max-width: 760px) {
+		.day {
+			top: auto;
+			bottom: 14px;
+		}
+		.day button {
+			min-height: 36px;
+			padding: 6px 13px;
+		}
+		.day button span {
 			display: none;
-			position: absolute;
-			top: 45%; /* Располагаем прогресс бар на нужной высоте */
-			left: 0;
-			width: 100%;
-			height: 4px;
-			background-color: white;
-			z-index: 10;
+		}
+		.day button.act span {
+			display: inline;
+		}
+		.chapter {
+			padding-bottom: 90px;
+			background: linear-gradient(transparent 22%, rgba(3, 9, 13, 0.62) 42%, rgba(3, 9, 13, 0.82) 75%); /* text starts high on phones: night city lights washed out the first lines */
+		}
+		.index.on.away {
+			opacity: 0;
+			pointer-events: none;
 		}
 	}
-
-	/* Стили для адаптации подложки на меньших экранах */
-	@media (max-width: 1080px) {
-		.overlay {
-			left: 50% !important;
-			transform: translateX(-50%) !important;
-			bottom: 30%;
+	.hero {
+		position: fixed;
+		left: var(--gutter);
+		bottom: clamp(110px, 16vh, 170px);
+		max-width: 720px;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.8s var(--ease);
+	}
+	.hero.on,
+	.hero.loading {
+		opacity: 1;
+	}
+	/* <main> is a stacking context (z 5) under the loader curtain (z 40): while the home page loads, lift it over */
+	:global(main:has(.hero.early.loading)) {
+		z-index: 41;
+	}
+	/* …but only the headline shows over the curtain; the rest waits for the scene */
+	:global(main:has(.hero.early.loading) > :not(.hero)),
+	.hero.loading .hcta {
+		opacity: 0 !important;
+		pointer-events: none;
+	}
+	.hero.loading {
+		transition: none;
+	}
+	/* early words rise and fade in unclipped: a clipped first paint would make the browser
+	   measure only a sliver of the headline as the page's largest text */
+	.hero.early .w {
+		overflow: visible;
+	}
+	.hero.early .w > span {
+		animation: w-in 1.1s var(--ease) calc(0.1s + var(--i) * 0.12s) both;
+	}
+	/* 0.01, not 0: the browser skips text first painted fully transparent and may not count it until a later repaint */
+	@keyframes w-in {
+		from {
+			opacity: 0.01;
+			translate: 0 0.45em;
 		}
-
-		.progress-bar {
+		to {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
+	.hero.early.loading p {
+		animation: p-in 1.2s var(--ease) 0.9s both;
+	}
+	@keyframes p-in {
+		from {
+			opacity: 0.01;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	h1 {
+		font-weight: 500;
+		font-size: clamp(38px, 5.2vw, 80px);
+		line-height: 0.98;
+		letter-spacing: -0.045em;
+	}
+	.w {
+		display: inline-block;
+		overflow: hidden;
+		vertical-align: top;
+		padding-bottom: 0.06em;
+	}
+	.w > span {
+		display: inline-block;
+		translate: 0 105%;
+	}
+	.hero.on .w > span {
+		translate: 0 0;
+		transition: translate 1.3s var(--ease) calc(var(--base) + var(--i) * 0.2s);
+	}
+	.hero .sub2 {
+		margin-top: 14px;
+		font-size: clamp(20px, 2.2vw, 30px);
+		letter-spacing: -0.02em;
+		color: var(--accent);
+		max-width: none;
+	}
+	.hero .sub2 + p {
+		margin-top: 12px;
+	}
+	.hcta {
+		display: inline-block;
+		opacity: 0;
+		transition:
+			opacity 1.2s var(--ease) calc(var(--base) + 1.4s),
+			background 0.3s;
+	}
+	.hero.on .hcta {
+		opacity: 1;
+	}
+	.hero:not(.on) .hcta {
+		pointer-events: none;
+	}
+	.index.on.gone {
+		opacity: 0;
+		pointer-events: none;
+	}
+	.more {
+		position: relative;
+		z-index: 3;
+		pointer-events: auto;
+		padding: 18vh var(--gutter) 0;
+		display: grid;
+		gap: clamp(90px, 14vh, 160px);
+		max-width: 1240px;
+		opacity: 0;
+		transition: opacity 0.9s var(--ease);
+	}
+	.more.on {
+		opacity: 1;
+	}
+	.blk {
+		scroll-margin-top: 90px;
+		display: grid;
+		gap: 22px;
+		align-content: start;
+	}
+	.blk.two {
+		grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+		gap: clamp(28px, 6vw, 90px);
+	}
+	.blk.two > div:first-child {
+		display: grid;
+		gap: 18px;
+		align-content: start;
+	}
+	.k {
+		font-size: 11px;
+		letter-spacing: 0.2em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+	.blk h2 {
+		font-size: clamp(32px, 4.2vw, 58px);
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.035em;
+		color: var(--ink);
+		margin: 0;
+		max-width: 16ch;
+	}
+	.lead {
+		font-size: 17px;
+		line-height: 1.55;
+		color: var(--muted);
+		max-width: 460px;
+	}
+	.cards {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 18px;
+		margin-top: 18px;
+	}
+	/* «Не нашли своё?» alone on a new row: a full-width strip instead of an orphan box */
+	@media (min-width: 900px) {
+		.cards .ask:nth-child(3n + 1) {
+			grid-column: 1 / -1;
+		}
+		.cards .ask:nth-child(3n + 1) a {
+			display: grid;
+			grid-template-columns: 220px 1fr auto;
+			align-items: center;
+			gap: 28px;
+		}
+	}
+	.cards a {
+		display: grid;
+		gap: 8px;
+		align-content: start;
+		height: 100%;
+		text-decoration: none;
+		padding: 0 0 18px;
+		border-bottom: 1px solid var(--line);
+		transition: border-color 0.3s;
+	}
+	.cards a:hover {
+		border-color: var(--accent);
+	}
+	.cards img {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 4 / 3;
+		object-fit: cover;
+		margin-bottom: 8px;
+		filter: saturate(0.92);
+		transition: filter 0.4s;
+	}
+	.cards a:hover img {
+		filter: saturate(1.05);
+	}
+	.cards .pl {
+		font-size: 12px;
+		letter-spacing: 0.06em;
+		color: var(--accent);
+	}
+	.cards b {
+		font-weight: 500;
+		font-size: 20px;
+		line-height: 1.2;
+		letter-spacing: -0.015em;
+	}
+	.cards .pr {
+		font-size: 18px;
+		font-variant-numeric: tabular-nums;
+	}
+	.cards .pr em {
+		display: block;
+		font-style: normal;
+		font-size: 13px;
+		color: var(--muted);
+		margin-top: 3px;
+	}
+	.cards .sea {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 13.5px;
+		color: var(--ink);
+	}
+	.cards .sea i {
+		width: 18px;
+		height: 1.5px;
+		background: var(--accent);
+		box-shadow: 0 0 8px var(--accent);
+	}
+	.cards .ask a {
+		border: 1px dashed rgba(236, 239, 232, 0.28);
+		padding: 24px;
+		gap: 14px;
+		align-content: center;
+	}
+	.cards .ask span {
+		font-size: 14.5px;
+		line-height: 1.5;
+		color: var(--muted);
+	}
+	.cards .ask .go {
+		color: var(--accent);
+	}
+	.svc {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		border-top: 1px solid var(--line);
+		margin-top: 18px;
+		background: none;
+	}
+	.svc li {
+		padding: 22px 22px 8px 0;
+		display: grid;
+		gap: 10px;
+		align-content: start;
+		border-right: 1px solid var(--line);
+		padding-left: 18px;
+	}
+	.svc li:first-child {
+		padding-left: 0;
+	}
+	.svc li:last-child {
+		border-right: 0;
+	}
+	.svc .n {
+		font-size: 12px;
+		color: var(--accent);
+		font-variant-numeric: tabular-nums;
+	}
+	.svc h3 {
+		font-weight: 500;
+		font-size: 19px;
+		letter-spacing: -0.015em;
+	}
+	.svc p,
+	.faq p {
+		font-size: 14.5px;
+		line-height: 1.55;
+		color: var(--muted);
+	}
+	.costs {
+		border-top: 1px solid var(--line);
+	}
+	.costs div {
+		display: flex;
+		justify-content: space-between;
+		gap: 20px;
+		padding: 16px 0;
+		border-bottom: 1px solid var(--line);
+		font-size: 16px;
+	}
+	.costs dt em {
+		display: block;
+		font-style: normal;
+		font-size: 12.5px;
+		color: var(--muted);
+		margin-top: 4px;
+	}
+	.costs dd {
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		color: var(--accent);
+	}
+	.ph {
+		color: var(--muted) !important;
+		border: 1px dashed rgba(236, 239, 232, 0.3);
+		padding: 0 6px;
+		font-weight: 400;
+	}
+	.more-link {
+		color: var(--ink);
+		font-size: 15px;
+		text-underline-offset: 4px;
+		text-decoration-color: var(--accent);
+	}
+	.why {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 1px;
+		background: var(--line);
+		border: 1px solid var(--line);
+	}
+	.why li {
+		background: var(--ground);
+		padding: 26px 22px;
+		display: grid;
+		gap: 10px;
+		align-content: start;
+	}
+	.why b {
+		font-weight: 500;
+		font-size: clamp(24px, 2.6vw, 36px);
+		letter-spacing: -0.03em;
+		justify-self: start;
+	}
+	.why span {
+		font-size: 14px;
+		color: var(--muted);
+		line-height: 1.45;
+	}
+	.faq details {
+		border-bottom: 1px solid var(--line);
+	}
+	.faq details:first-child {
+		border-top: 1px solid var(--line);
+	}
+	.faq summary {
+		cursor: pointer;
+		list-style: none;
+		padding: 18px 36px 18px 0;
+		font-size: 17px;
+		position: relative;
+	}
+	.faq summary::-webkit-details-marker {
+		display: none;
+	}
+	.faq summary::after {
+		content: '+';
+		position: absolute;
+		right: 4px;
+		top: 14px;
+		font-size: 22px;
+		color: var(--accent);
+		transition: rotate 0.3s var(--ease);
+	}
+	.faq details[open] summary::after {
+		rotate: 45deg;
+	}
+	.faq details p {
+		padding: 0 0 20px;
+		max-width: 560px;
+	}
+	.now {
+		font-size: 14px;
+		color: var(--muted);
+		display: flex;
+		align-items: center;
+		gap: 9px;
+	}
+	.now i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--muted);
+	}
+	.now i.open {
+		background: #7ee0a1;
+		box-shadow: 0 0 8px #7ee0a1;
+	}
+	.contacts {
+		list-style: none;
+		display: grid;
+		gap: 6px;
+		font-size: 16px;
+	}
+	.contacts a {
+		text-decoration: none;
+		display: inline;
+		padding: 0;
+		border: 0;
+		font-size: 16px;
+	}
+	.contacts a::before {
+		display: none;
+	}
+	.contacts a:hover {
+		color: var(--accent);
+	}
+	.formbox {
+		align-self: start;
+		border: 1px solid var(--line);
+		padding: clamp(20px, 3vw, 36px);
+		background: rgba(3, 9, 13, 0.5);
+		backdrop-filter: blur(8px);
+	}
+	@media (max-width: 980px) {
+		.svc {
+			grid-template-columns: 1fr;
+		}
+		.svc li,
+		.svc li:first-child {
+			border-right: 0;
+			border-bottom: 1px solid var(--line);
+			padding: 18px 0;
+			grid-template-columns: 44px 1fr;
+		}
+		.svc li p {
+			grid-column: 2;
+		}
+		.why {
+			grid-template-columns: 1fr 1fr;
+		}
+		.blk.two {
+			grid-template-columns: 1fr;
+		}
+	}
+	.hero p {
+		margin-top: 22px;
+		font-size: 17px;
+		line-height: 1.5;
+		color: var(--muted);
+		max-width: 430px;
+		opacity: 0;
+		transition: opacity 1.2s var(--ease) calc(var(--base) + 1.2s);
+	}
+	.hero.on p {
+		opacity: 1;
+	}
+	.index {
+		position: fixed;
+		right: var(--gutter);
+		bottom: 24px;
+		width: min(360px, calc(100vw - 2 * var(--gutter)));
+		opacity: 0;
+		translate: 0 12px;
+		pointer-events: none;
+		transition:
+			opacity 0.7s var(--ease),
+			translate 0.9s var(--ease);
+	}
+	.index.on {
+		opacity: calc(1 - var(--inter, 0));
+		translate: 0 0;
+		pointer-events: auto;
+	}
+	h2 {
+		font-size: 13px;
+		font-weight: 400;
+		color: var(--muted);
+		margin-bottom: 8px;
+	}
+	ol {
+		list-style: none;
+		border-top: 1px solid var(--line);
+		background: linear-gradient(90deg, rgba(3, 9, 13, 0), rgba(3, 9, 13, 0.35));
+	}
+	li a {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 16px;
+		padding: 12px 0;
+		border-bottom: 1px solid var(--line);
+		text-decoration: none;
+		font-size: 15px;
+		position: relative;
+	}
+	li a em {
+		font-style: normal;
+		font-size: 13px;
+		color: var(--muted);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		transition: color 0.3s;
+	}
+	li a::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		bottom: -1px;
+		height: 1px;
+		width: 100%;
+		background: var(--accent);
+		box-shadow: 0 0 8px var(--accent);
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform 0.6s var(--ease);
+	}
+	li a:hover::before,
+	li a:focus-visible::before {
+		transform: scaleX(1);
+	}
+	li a:hover em {
+		color: var(--accent);
+	}
+	.note {
+		margin-top: 10px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+	@media (max-width: 760px) {
+		.hero {
+			bottom: auto;
+			top: 84px;
+		}
+		.hero p {
+			font-size: 15px;
+		}
+		.index {
+			bottom: 62px;
+		}
+		.ruler i.minor em {
+			display: none;
+		}
+		.index ol {
+			background: rgba(3, 9, 13, 0.6);
+			backdrop-filter: blur(8px);
+		}
+		li a {
+			padding: 10px 8px;
+			font-size: 14px;
+		}
+		.note {
 			display: none;
 		}
 	}
-
-
-
-	/* Медиа-запрос для мобильных устройств */
-	@media (max-width: 530px) {
-		.overlay {
-			max-width: 300px; /* Убедитесь, что на мобильных устройствах высота также автоматическая */
-
-
+	@media (max-width: 760px) and (max-height: 720px) {
+		h1 {
+			font-size: 40px;
+		}
+		.hero {
+			top: 72px;
+		}
+		.hero p {
+			font-size: 14px;
+		}
+		li a {
+			padding: 8px;
 		}
 	}
-
-	@media (max-width: 330px) {
-		.overlay {
-			max-width: 300px; /* Убедитесь, что на мобильных устройствах высота также автоматическая */
+	@media (max-height: 760px) and (min-width: 761px) {
+		h1 {
+			font-size: clamp(40px, 5.6vw, 84px);
 		}
+		.hero {
+			bottom: auto;
+			top: 96px;
+		}
+	}
+	.more :global(figure.band) {
+		height: clamp(240px, 40vw, 560px);
+		width: 100vw;
+		margin: 40px 0 40px calc(50% - 50vw); /* full bleed */
+		mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent), linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+		mask-composite: intersect;
 	}
 </style>
-
-
-
-
