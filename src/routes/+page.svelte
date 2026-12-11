@@ -11,7 +11,7 @@
 	const eur = (n) => `${n.toLocaleString('ru-RU')} €`;
 	// the nearest real object proves the "metres, not words" line with its own numbers
 	const listed = $derived(data.properties.filter((p) => !p.hidden));
-	const proof = $derived([...listed].filter((p) => p.ctx?.beach).sort((a, b) => a.sea.meters - b.sea.meters)[0]);
+	const proof = $derived([...listed].filter((p) => p.ctx?.beach && !p.demo).sort((a, b) => a.sea.meters - b.sea.meters)[0]);
 	let storyEl = $state();
 	/** 0..1: how far the page has scrolled past the story into the info sheet */
 	let past = $state(0);
@@ -176,7 +176,7 @@
 					<a href="/objects/{p.slug}">
 						{#if ph}<img src={ph.src} alt="" width={ph.w} height={ph.h} loading="lazy" decoding="async" />{/if}
 						<span class="pl">{p.place}{#if p.highlights?.includes('Без комиссии для покупателя')}{' '}· без комиссии для покупателя{/if}</span>
-						<b>{p.title}</b>
+						<b>{p.title}{#if p.demo}{' '}<span class="demo-tag">демо</span>{/if}</b>
 						<span class="pr">{p.price ? eur(p.price) : 'Цена по запросу'}{#if p.price && p.area}<em>{p.area} м² · {eur(Math.round(p.price / p.area))} за м²</em>{/if}</span>
 						<span class="sea"><i></i>{formatDistance(p.sea.meters)} до моря{#if p.ctx?.beach}{' '}· {p.ctx.beach.min} мин пешком до пляжа{/if}</span>
 					</a>
@@ -308,7 +308,7 @@
 		{#each listed as p (p.slug)}
 			<li>
 				<a href="/objects/{p.slug}">
-					<span class="t">{p.title}</span>
+					<span class="t">{p.title}{#if p.demo}{" (демо)"}{/if}</span>
 					<em>{formatDistance(p.sea.meters)} до моря</em>
 				</a>
 			</li>
@@ -806,6 +806,18 @@
 		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 		gap: 18px;
 		margin-top: 18px;
+	}
+	/* «Не нашли своё?» alone on a new row: a full-width strip instead of an orphan box */
+	@media (min-width: 900px) {
+		.cards .ask:nth-child(3n + 1) {
+			grid-column: 1 / -1;
+		}
+		.cards .ask:nth-child(3n + 1) a {
+			display: grid;
+			grid-template-columns: 220px 1fr auto;
+			align-items: center;
+			gap: 28px;
+		}
 	}
 	.cards a {
 		display: grid;

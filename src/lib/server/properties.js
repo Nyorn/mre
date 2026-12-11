@@ -25,6 +25,9 @@ function directBeach(p, ctx) {
 }
 
 let cache;
+// Netlify deploy previews / branch deploys (CONTEXT ≠ production; local dev too): the unlisted demo object is shown
+// on the map and in lists with a «демо» mark, so the owner sees it next to real ones. Production keeps it link-only.
+const PREVIEW = process.env.CONTEXT !== 'production' && process.env.SHOW_DEMO !== '0';
 export function getProperties() {
 	if (cache) return cache;
 	cache = properties.map((p) => {
@@ -32,7 +35,8 @@ export function getProperties() {
 		const airport = AIRPORTS.map((a) => ({ name: a.name, meters: metersBetween([p.lat, p.lon], a.at) })).sort(
 			(a, b) => a.meters - b.meters
 		)[0];
-		return { ...p, sea: { meters: coast.meters, point: coast.point }, airport, media: mediaFor(p.slug), pdf: pdfFor(p.slug), ctx: directBeach(p, ctxFor(p.slug)) };
+		const hidden = p.hidden && !(PREVIEW && p.demo);
+		return { ...p, hidden, noindex: !!p.hidden, sea: { meters: coast.meters, point: coast.point }, airport, media: mediaFor(p.slug), pdf: pdfFor(p.slug), ctx: directBeach(p, ctxFor(p.slug)) };
 	});
 	return cache;
 }

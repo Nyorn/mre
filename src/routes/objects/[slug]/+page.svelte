@@ -175,7 +175,7 @@
 <svelte:head>
 	<title>{p.title}, {formatDistance(p.sea.meters)} до моря · Sea Estate</title>
 	<meta name="description" content="{p.title}, {p.place}. {p.area ? `${p.area} м², ` : ''}{price}. {p.line} До моря {formatDistance(p.sea.meters)}." />
-	{#if p.hidden}<meta name="robots" content="noindex, nofollow" />{/if}
+	{#if p.noindex}<meta name="robots" content="noindex, nofollow" />{/if}
 	<meta property="og:type" content="article" />
 	<meta property="og:title" content="{p.title}, {price}, {formatDistance(p.sea.meters)} до моря" />
 	<meta property="og:description" content="{p.place}. {p.line}" />

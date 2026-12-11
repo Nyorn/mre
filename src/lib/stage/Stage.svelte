@@ -379,7 +379,7 @@
 				<button class="label" tabindex={showPins ? 0 : -1} aria-expanded={openGroup === g.place} onpointerenter={(e) => e.pointerType === 'mouse' && (openGroup = g.place)} onclick={() => (openGroup = openGroup === g.place ? null : g.place)}>{g.place} <em>· {g.items.length}</em></button>
 				<ul class="plist">
 					{#each g.items as p (p.slug)}
-						<li><a href="/objects/{p.slug}" tabindex={openGroup === g.place ? 0 : -1} onclick={() => (openGroup = null)}><span>{p.title}</span><small>{[fmtPrice(p.price), p.area && `${p.area} м²`, p.sea?.meters && `${p.sea.meters < 1000 ? `${Math.round(p.sea.meters / 10) * 10} м` : `${(p.sea.meters / 1000).toFixed(1)} км`} до моря`].filter(Boolean).join(' · ')}</small></a></li>
+						<li><a href="/objects/{p.slug}" tabindex={openGroup === g.place ? 0 : -1} onclick={() => (openGroup = null)}><span>{p.title}{#if p.demo}{" (демо)"}{/if}</span><small>{[fmtPrice(p.price), p.area && `${p.area} м²`, p.sea?.meters && `${p.sea.meters < 1000 ? `${Math.round(p.sea.meters / 10) * 10} м` : `${(p.sea.meters / 1000).toFixed(1)} км`} до моря`].filter(Boolean).join(' · ')}</small></a></li>
 					{/each}
 				</ul>
 			</div>
