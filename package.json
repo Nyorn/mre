@@ -13,9 +13,11 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "@fontsource-variable/lora": "^5.3.1",
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "marked": "^18.4.1",
     "prettier": "^3.10.1",
     "prettier-plugin-svelte": "^4.2.0",
     "qrcode": "^1.5.4",

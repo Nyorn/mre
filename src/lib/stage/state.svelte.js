@@ -22,3 +22,18 @@ export const stage = $state({
 
 /** Imperative handle to the scene API (set by <Stage>). */
 export const sceneRef = { api: null };
+
+/** Pages that cover the whole stage (journal, scroll stories): stop rendering the 3D while they are open. Returns the undo. */
+export function holdStage() {
+	let n = 0;
+	const t = setInterval(() => {
+		if (sceneRef.api || ++n > 40) {
+			sceneRef.api?.setPaused(true);
+			clearInterval(t);
+		}
+	}, 250);
+	return () => {
+		clearInterval(t);
+		sceneRef.api?.setPaused(false);
+	};
+}

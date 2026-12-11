@@ -18,6 +18,7 @@
 		{ href: '/', label: 'Объекты' },
 		{ href: '/#uslugi', label: 'Услуги' },
 		{ href: '/kak-kupit', label: 'Как купить' },
+		{ href: '/zhurnal', label: 'Журнал' },
 		{ href: '/kontakty', label: 'Связаться' }
 	];
 	const isActive = (href) => (href.startsWith('/#') ? false : href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/objects') : page.url.pathname.startsWith(href));

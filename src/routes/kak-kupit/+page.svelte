@@ -1,8 +1,10 @@
 <script>
-	import Viz from '#lib/Viz.svelte';
-	import { stage } from '#lib/stage/state.svelte.js';
-	$effect(() => {
+	import ParallaxStory from '#lib/ParallaxStory.svelte';
+	import { onMount } from 'svelte';
+	import { holdStage, stage } from '#lib/stage/state.svelte.js';
+	onMount(() => {
 		stage.dim = 0.78;
+		return holdStage();
 	});
 	const steps = [
 		['Выбор и бронь', 'Смотрим объект вживую или по видео, проверяем документы собственника. Бронь фиксируется договором и небольшим задатком.'],
@@ -26,22 +28,9 @@
 	<meta name="description" content="Как иностранцу купить недвижимость в Болгарии: ЛНЧ, нотариальный акт, налоги и расходы сверх цены по шагам." />
 </svelte:head>
 
+<ParallaxStory {steps} kicker="Как купить" title="Пять шагов до ключей" note="Черновик: цифры и порядок проверяются болгарским юристом перед публикацией." />
+
 <article class="page">
-	<p class="kicker">Как купить</p>
-	<h1>Пять шагов до ключей</h1>
-	<p class="draft">Черновик: цифры и порядок проверяются болгарским юристом перед публикацией.</p>
-	<Viz name="keys-terrace" cls="hero" eager alt="Ключи от квартиры и нотариальный документ на столе у моря" w={1920} h={823} />
-
-	<ol class="steps">
-		{#each steps as [t, d], i}
-			<li>
-				<span class="n">{String(i + 1).padStart(2, '0')}</span>
-				<h2>{t}</h2>
-				<p>{d}</p>
-			</li>
-		{/each}
-	</ol>
-
 	<h2 class="sub">Расходы сверх цены</h2>
 	<dl class="costs">
 		{#each costs as [k, v]}
@@ -54,8 +43,11 @@
 
 <style>
 	.page {
-		max-width: 980px;
-		padding: 140px var(--gutter) 120px;
+		position: relative;
+		z-index: 2;
+		background: var(--ground);
+		max-width: none;
+		padding: 80px max(var(--gutter), calc((100vw - 980px) / 2)) 120px;
 		display: grid;
 		gap: 28px;
 		justify-items: start;
