@@ -313,7 +313,7 @@
 	<div class="dim" style:opacity={stage.dim}></div>
 </div>
 
-<div class="curtain" class:off={loaderOff} aria-hidden="true">
+<div class="curtain" class:off={loaderOff || stage.cover} aria-hidden="true">
 	<div class="loader" style:--p={shown}>
 		<svg viewBox={COAST_VB} class="coast">
 			{#each COAST_PATHS as d}

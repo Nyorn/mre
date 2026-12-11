@@ -61,7 +61,7 @@
 				<img class="obj" src="/viz/px-o{j + 1}.webp" alt="" loading={j ? 'lazy' : 'eager'} style:--x={x} style:opacity={Math.max(0, 1 - Math.abs(x) * 0.8)} />
 			{/each}
 		</div>
-		<div class="L table"><img src="/viz/px-table.webp" alt="" /></div>
+		<div class="L table"></div>
 		<div class="warm" aria-hidden="true"></div>
 		<div class="shade" aria-hidden="true"></div>
 
@@ -101,6 +101,7 @@
 	.pin {
 		--k: 0;
 		--s: 0;
+		--u: min(1vw, 1.55vh);
 		position: sticky;
 		top: 0;
 		height: 100vh;
@@ -130,22 +131,25 @@
 		inset: 0;
 		opacity: clamp(0, calc((var(--k) - 0.35) * 1.7), 1);
 	}
-	/* the balustrade: middle distance */
+	/* the balustrade: middle distance. Sized in --u (vw, capped by height) so wide screens don't blow it up;
+	   anchored right — on wide screens it ends in the bougainvillea on the left, behind the text */
 	.mid {
-		left: -12%;
-		right: -12%;
-		bottom: 15%;
+		right: calc(-12 * var(--u));
+		width: calc(124 * var(--u));
+		/* the balustrade foot hides behind the table edge (table height = 18.3 u) */
+		bottom: calc(13.3 * var(--u) - 4vh);
 		transform: translate3d(calc(var(--k) * -12vw), calc(var(--k) * 3vh), 0);
 	}
-	.mid img,
-	.table img {
+	.mid img {
 		height: auto;
 	}
-	/* the table edge in front moves the most */
+	/* the table edge in front moves the most; repeats sideways */
 	.table {
 		left: -12%;
 		right: -30%;
-		bottom: -4%;
+		bottom: -4vh;
+		height: calc(18.3 * var(--u));
+		background: url(/viz/px-table.webp) no-repeat left bottom / 100% 100%; /* stretched a little on wide screens: wood grain hides it, a repeat shows the tile's rounded end */
 		transform: translate3d(calc(var(--k) * -26vw), 0, 0);
 	}
 	.objs {
@@ -154,8 +158,8 @@
 	.objs .obj {
 		position: absolute;
 		left: 63%;
-		bottom: 17%;
-		width: min(30vw, 500px);
+		bottom: calc(15.5 * var(--u) - 4vh);
+		width: min(30 * var(--u), 500px);
 		height: auto !important;
 		object-fit: contain;
 		transform: translate3d(calc(-50% + var(--x) * 62vw), 0, 0);
@@ -316,12 +320,18 @@
 		.mid {
 			left: -60%;
 			right: -60%;
+			width: auto;
 			bottom: 47%;
 		}
 		.table {
 			left: -90%;
 			right: -90%;
-			bottom: 36%;
+			bottom: 0;
+			/* the table edge plus its dark front down to the screen bottom: no sea under the table */
+			height: calc(36% + 36vw);
+			background:
+				url(/viz/px-table.webp) no-repeat left top / 100% 36vw,
+				linear-gradient(#5a4836 calc(36vw - 2px), #2a2119 calc(36vw + 30px), #0e1114);
 		}
 		.dots {
 			display: none;

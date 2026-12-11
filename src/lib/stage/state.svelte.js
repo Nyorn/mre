@@ -17,23 +17,27 @@ export const stage = $state({
 	/** home page scrolled past the story into the info sheet: map UI steps away */
 	sheet: false,
 	/** a film scene is playing (sunrise, walk): map labels and site chrome step away */
-	cine: false
+	cine: false,
+	/** a page covers the whole stage (journal, scroll story): no loader curtain, 3D paused once it is ready */
+	cover: false
 });
 
 /** Imperative handle to the scene API (set by <Stage>). */
 export const sceneRef = { api: null };
 
-/** Pages that cover the whole stage (journal, scroll stories): stop rendering the 3D while they are open. Returns the undo. */
+/** Pages that cover the whole stage (journal, scroll stories): stop rendering the 3D while they are open. Returns the undo.
+ *  Pausing waits for the scene to finish loading — a paused ticker never reports ready (the loader would hang). */
 export function holdStage() {
-	let n = 0;
+	stage.cover = true;
 	const t = setInterval(() => {
-		if (sceneRef.api || ++n > 40) {
-			sceneRef.api?.setPaused(true);
+		if (sceneRef.api && stage.ready && !stage.curtain) {
+			sceneRef.api.setPaused(true);
 			clearInterval(t);
 		}
-	}, 250);
+	}, 400);
 	return () => {
 		clearInterval(t);
+		stage.cover = false;
 		sceneRef.api?.setPaused(false);
 	};
 }
