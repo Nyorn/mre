@@ -291,8 +291,10 @@
 		padding: 10px 12px 10px 0;
 		vertical-align: top;
 	}
-	.body :global(td:not(:first-child)) {
-		white-space: nowrap;
+	@media (min-width: 761px) {
+		.body :global(td:not(:first-child)) {
+			white-space: nowrap;
+		}
 	}
 	.body :global(mark.chk) {
 		font-family: Onest, system-ui, sans-serif;

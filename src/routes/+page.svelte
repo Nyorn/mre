@@ -640,7 +640,7 @@
 		}
 		.chapter {
 			padding-bottom: 90px;
-			background: linear-gradient(transparent 45%, rgba(3, 9, 13, 0.75) 80%);
+			background: linear-gradient(transparent 22%, rgba(3, 9, 13, 0.62) 42%, rgba(3, 9, 13, 0.82) 75%); /* text starts high on phones: night city lights washed out the first lines */
 		}
 		.index.on.away {
 			opacity: 0;

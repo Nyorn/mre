@@ -455,6 +455,21 @@
 		top: 84px;
 		left: var(--gutter);
 	}
+	/* demo object: the marking must be impossible to miss */
+	.demo-tag {
+		display: inline-block;
+		align-self: flex-start;
+		justify-self: start;
+		margin-bottom: 14px;
+		padding: 5px 10px;
+		border: 1px solid var(--accent);
+		border-radius: 3px;
+		background: rgba(3, 9, 13, 0.6);
+		color: var(--accent);
+		font-size: 12px;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
 	.head {
 		max-width: 680px;
 		display: grid;
@@ -927,6 +942,28 @@
 	@media (max-width: 760px) {
 		.first {
 			padding-bottom: 104px;
+		}
+		/* phones: the object sits right behind the text — a soft scrim keeps the subtitle readable over the bright model */
+		.first::before {
+			content: '';
+			position: absolute;
+			inset: 0;
+			pointer-events: none;
+			background: linear-gradient(to bottom, transparent 8%, rgba(4, 10, 14, 0.6) 28%, rgba(4, 10, 14, 0.86) 60%);
+			transition: opacity 0.8s var(--ease);
+		}
+		.first.walking::before,
+		.first.viewing::before {
+			opacity: 0;
+		}
+		.first > * {
+			position: relative;
+		}
+		.first > .back {
+			position: absolute;
+		}
+		.line {
+			text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
 		}
 		.block {
 			grid-template-columns: 1fr;

@@ -15,6 +15,9 @@
 	let compassEl = $state();
 	let amb = null;
 	let soundOn = $state(false);
+	// phones: the round sound button sits under the header — hide it once the page scrolls, or it floats over text
+	let sy = $state(0);
+	let vh = $state(800);
 	async function toggleSound() {
 		if (!amb) amb = (await import('./ambient.js')).createAmbient();
 		soundOn = amb.toggle();
@@ -308,6 +311,8 @@
 	const current = $derived(properties.find((x) => x.slug === slugFromPath(page.url.pathname)));
 </script>
 
+<svelte:window bind:scrollY={sy} bind:innerHeight={vh} />
+
 <div class="stage" class:fallback={!stage.webgl} aria-hidden="true">
 	<canvas bind:this={canvas}></canvas>
 	<div class="dim" style:opacity={stage.dim}></div>
@@ -445,7 +450,7 @@
 {/if}
 
 {#if stage.webgl}
-	<button class="sound" class:on={soundOn} class:cine={stage.cine} onclick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? 'Выключить звук моря' : 'Включить звук моря'}>
+	<button class="sound" class:on={soundOn} class:cine={stage.cine} class:away={sy > vh * 0.35} onclick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? 'Выключить звук моря' : 'Включить звук моря'}>
 		<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{soundOn ? 'Звук моря' : 'Включить звук'}
 	</button>
 {/if}
@@ -1129,8 +1134,10 @@
 		.sound {
 			font-size: 0;
 			gap: 0;
-			top: 19px;
-			left: 162px;
+			/* next to the map button under the header: the header nav (with Журнал) reaches 160 px on phones */
+			top: 66px;
+			left: auto;
+			right: calc(var(--gutter) + 46px);
 			translate: none;
 			width: 32px;
 			height: 32px;
@@ -1140,6 +1147,11 @@
 			border-radius: 50%;
 			background: rgba(3, 9, 13, 0.35);
 			backdrop-filter: blur(6px);
+			transition: opacity 0.4s;
+		}
+		.sound.away {
+			opacity: 0;
+			pointer-events: none;
 		}
 		.mapctl {
 			left: auto;

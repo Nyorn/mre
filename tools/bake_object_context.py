@@ -126,9 +126,17 @@ for label, f in KINDS:
     pois.append({"kind": label, "name": name, "at": [round(la, 6), round(lo, 6)], "walk": round(d), "min": max(1, round(s / 60)), "count": sum(1 for o in opts if o[0] < 1000)})
     print("poi:", label, name, round(d), "m")
 ctx["pois"] = pois
-# town centre (Obzor) by road
-d, s, _ = walk(42.8197, 27.8848)
-ctx["centre"] = {"name": "Центр Обзора", "at": [42.8197, 27.8848], "walk": round(d), "min": round(s / 60)}
+# town centre: the nearest resort centre (was hard-coded to Obzor — a Sveti Vlas object showed «Центр Обзора, 393 мин»)
+CENTRES = [
+    ("Центр Обзора", 42.8197, 27.8848), ("Центр Бялы", 42.8745, 27.8895), ("Центр Святого Власа", 42.7136, 27.7585),
+    ("Центр Солнечного Берега", 42.6955, 27.7105), ("Старый Несебр", 42.6592, 27.7353), ("Центр Равды", 42.6428, 27.6772),
+    ("Центр Поморие", 42.5627, 27.6410), ("Центр Бургаса", 42.4958, 27.4719), ("Старый Созополь", 42.4196, 27.6955),
+    ("Центр Варны", 43.2048, 27.9105), ("Центр Елените", 42.6986, 27.8029),
+]
+cname, cla, clo = min(CENTRES, key=lambda c: hav([LAT, LON], [c[1], c[2]]))
+d, s, _ = walk(cla, clo)
+ctx["centre"] = {"name": cname, "at": [cla, clo], "walk": round(d), "min": round(s / 60)}
+print("centre:", cname, round(d), "m")
 
 
 # ---- sun: sunrise azimuth/time on the 21st of each month (NOAA), local time Europe/Sofia (EET/EEST)

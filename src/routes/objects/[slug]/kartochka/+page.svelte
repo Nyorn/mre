@@ -205,6 +205,22 @@
 		flex-direction: column;
 		box-shadow: 0 4px 30px rgba(0, 0, 0, 0.12);
 	}
+	/* the A4 card opened on a phone (link from the object page): scale the sheets to the screen */
+	@media screen and (max-width: 820px) {
+		.sheet {
+			zoom: 0.95;
+		}
+	}
+	@media screen and (max-width: 600px) {
+		.sheet {
+			zoom: 0.7;
+		}
+	}
+	@media screen and (max-width: 430px) {
+		.sheet {
+			zoom: 0.47;
+		}
+	}
 	@media print {
 		:global(html:has(.pdf)),
 		:global(body:has(.pdf)) {

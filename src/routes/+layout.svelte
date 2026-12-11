@@ -46,7 +46,7 @@
 {#if bare}
 	<main id="main">{@render children()}</main>
 {:else}
-<Stage properties={data.properties} />
+<Stage properties={data.properties ?? []} />
 
 <header class:solid={(y > 40 && page.url.pathname !== '/') || stage.sheet} class:cine={stage.cine}>
 	<a class="mark" href="/" aria-label="Sea Estate, на главную"><Logo /></a>
