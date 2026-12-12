@@ -4,7 +4,8 @@
 	import { trackOnce } from '#lib/track.js';
 	let { price, place, fee = null, commission = 0 } = $props();
 	let mine = $state(null);
-	const P = $derived(mine ?? price);
+	// no listing price yet («цена по запросу»): start from a round example the visitor overwrites
+	const P = $derived(mine ?? price ?? 80000);
 	const c = $derived(buyCosts(P, place, { commission }));
 	const eur = (n) => `${Math.round(n).toLocaleString('ru-RU')} €`;
 	const pct = (n) => `${((n / P) * 100).toFixed(1).replace('.', ',')} %`;
@@ -28,7 +29,8 @@
 				aria-label="Цена сделки, евро"
 			/> €
 		</span>
-		{#if mine && mine !== price}<button class="reset" onclick={() => (mine = null)}>цена объявления</button>{/if}
+		{#if !price && !mine}<span class="reset">пример: впишите свою цену</span>{/if}
+		{#if mine && mine !== price}<button class="reset" onclick={() => (mine = null)}>{price ? 'цена объявления' : 'сбросить'}</button>{/if}
 	</label>
 
 	<table>
