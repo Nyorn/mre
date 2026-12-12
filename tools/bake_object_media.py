@@ -12,14 +12,22 @@ OUT = os.path.join(HERE, "..", "static", "objects", slug)
 os.makedirs(OUT, exist_ok=True)
 
 photos = sorted(glob.glob(os.path.join(src, "*.jp*g")))
+MAXPX = int(os.environ.get("MAXPX", "1600"))  # owner originals: 2000 for a sharper lightbox
+old = json.load(open(os.path.join(OUT, "media.json"))) if os.path.exists(os.path.join(OUT, "media.json")) else {}
+for f in glob.glob(os.path.join(OUT, "[0-9][0-9]*.webp")):  # drop the previous gallery (counts may shrink)
+    os.remove(f)
 items = []
 for n, i in enumerate(order):
     im = ImageOps.exif_transpose(Image.open(photos[i])).convert("RGB")  # also drops EXIF
-    big = im.copy(); big.thumbnail((1600, 1600)); big.save(os.path.join(OUT, f"{n:02d}.webp"), quality=80, method=6)
+    big = im.copy(); big.thumbnail((MAXPX, MAXPX), Image.Resampling.LANCZOS); big.save(os.path.join(OUT, f"{n:02d}.webp"), quality=80, method=6)
     sm = im.copy(); sm.thumbnail((480, 480)); sm.save(os.path.join(OUT, f"{n:02d}-s.webp"), quality=72, method=6)
     items.append({"src": f"/objects/{slug}/{n:02d}.webp", "thumb": f"/objects/{slug}/{n:02d}-s.webp", "w": big.width, "h": big.height})
 
 media = {"photos": items}
+# photo-only rebake (no video in the source folder): keep the tour/view made earlier
+for k in ("tour", "view"):
+    if k in old:
+        media[k] = old[k]
 videos = sorted(glob.glob(os.path.join(src, "*.mp4")))
 if videos:
     v = videos[0]
