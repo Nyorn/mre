@@ -175,6 +175,16 @@
 			display: none;
 		}
 	}
+	/* narrow phones (≤380px): the wordmark touched «Как купить» */
+	@media (max-width: 380px) {
+		ul {
+			gap: 12px;
+			font-size: 12.5px;
+		}
+		header {
+			gap: 10px;
+		}
+	}
 	header.cine {
 		opacity: 0;
 		pointer-events: none;

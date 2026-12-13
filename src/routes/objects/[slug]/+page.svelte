@@ -329,6 +329,10 @@
 		{#if p.ctx?.pois?.length}
 			<section class="block">
 				<h2>Рядом пешком</h2>
+				<figure class="where">
+					<img src="/objects/{p.slug}/print/map.jpg" alt="3D-макет: {p.title} на карте, путь до моря" loading="lazy" width="1200" height="630" />
+					<figcaption>Макет по рельефу и OpenStreetMap: комплекс подсвечен, светлая линия — пешая дорога до моря.</figcaption>
+				</figure>
 				<ul class="near walk">
 					{#if p.ctx.beach?.direct}<li><span>Пляж</span><em>≈ {p.ctx.beach.min} мин через территорию комплекса · {p.ctx.beach.straight} м по прямой; в обход по улицам {p.ctx.beach.streets.min} мин</em></li>{:else if p.ctx.beach}<li><span>Пляж</span><em>{p.ctx.beach.min} мин · {p.ctx.beach.walk} м по улицам, {p.ctx.beach.straight} м по прямой</em></li>{/if}
 					{#each p.ctx.pois.filter((q) => q.kind !== 'Ресторан') as q}
@@ -435,7 +439,7 @@
 
 <div class="sticky" class:cine={cine || terr}>
 	<Messengers compact text={waText} where="sticky {p.slug}" />
-	<a class="cta" href="#lead"><span>Записаться на показ</span><span class="arr">→</span></a>
+	<a class="cta" href="#lead"><span>Записаться<span class="opt"> на показ</span></span><span class="arr">→</span></a>
 </div>
 
 <style>
@@ -555,6 +559,22 @@
 		color: var(--muted);
 		text-decoration: none;
 		align-self: flex-start;
+	}
+	.where {
+		margin: 0 0 18px;
+	}
+	.where img {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1200 / 630;
+		object-fit: cover;
+		border: 1px solid var(--line);
+	}
+	.where figcaption {
+		margin-top: 6px;
+		font-size: 12px;
+		color: var(--muted);
 	}
 	.sheet {
 		background: linear-gradient(180deg, rgba(6, 19, 26, 0.86), var(--sheet) 240px);
@@ -940,16 +960,46 @@
 		gap: 10px;
 	}
 	@media (max-width: 760px) {
+		/* phones: the first screen is the 3D object itself (upper half) with a compact title under it;
+		   the sunrise chart and the film buttons follow on scroll, over the still-visible scene */
 		.first {
-			padding-bottom: 104px;
+			display: grid;
+			grid-template-rows: 100svh auto;
+			align-content: start;
+			padding-top: 0;
+			padding-bottom: 72px;
 		}
-		/* phones: the object sits right behind the text — a soft scrim keeps the subtitle readable over the bright model */
+		.first > .head,
+		.first > .scroll {
+			grid-row: 1;
+			grid-column: 1;
+			align-self: end;
+		}
+		.first > .head {
+			margin-bottom: 92px; /* clears the fixed messengers + «Записаться» bar */
+			gap: 8px;
+		}
+		.first > .scroll {
+			display: none; /* the fixed bar sits there; the page scrolls naturally */
+		}
+		.first > .sunrise,
+		.first > .view {
+			grid-row: 2;
+			grid-column: 1;
+		}
+		h1 {
+			font-size: clamp(32px, 9.4vw, 40px);
+		}
+		.line {
+			font-size: 16px;
+		}
+		/* phones: the object sits above the text — a soft scrim from mid-screen keeps the title readable */
 		.first::before {
 			content: '';
 			position: absolute;
 			inset: 0;
 			pointer-events: none;
-			background: linear-gradient(to bottom, transparent 8%, rgba(4, 10, 14, 0.6) 28%, rgba(4, 10, 14, 0.86) 60%);
+			background: linear-gradient(to bottom, transparent 0, transparent 44svh, rgba(4, 10, 14, 0.62) 64svh, rgba(4, 10, 14, 0.88) 92svh, rgba(4, 10, 14, 0.9) 100%);
 			transition: opacity 0.8s var(--ease);
 		}
 		.first.walking::before,
@@ -1011,6 +1061,25 @@
 			left: var(--gutter);
 			bottom: max(12px, env(safe-area-inset-bottom));
 		}
+		/* one row on every phone: messengers + a CTA that takes the rest of the width */
+		.sticky :global(.cta) {
+			flex: 1;
+			min-width: 0;
+			gap: 10px;
+			padding: 14px 16px;
+			white-space: nowrap;
+		}
+		.sticky :global(.cta span:first-child) {
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+	}
+	@media (max-width: 380px) {
+		.sticky .opt {
+			display: none; /* «Записаться» alone fits narrow phones without an ellipsis */
+		}
+	}
+	@media (max-width: 760px) {
 		.lead {
 			font-size: 18px;
 		}

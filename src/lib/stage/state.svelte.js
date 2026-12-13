@@ -19,7 +19,9 @@ export const stage = $state({
 	/** a film scene is playing (sunrise, walk): map labels and site chrome step away */
 	cine: false,
 	/** a page covers the whole stage (journal, scroll story): no loader curtain, 3D paused once it is ready */
-	cover: false
+	cover: false,
+	/** flying to an object: a title veil hides the coarse map and the relief/buildings popping in */
+	veil: false
 });
 
 /** Imperative handle to the scene API (set by <Stage>). */

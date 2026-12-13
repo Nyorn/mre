@@ -109,7 +109,7 @@ vec3 fogged(vec3 c, vec3 wpos, float k){
 }
 `;
 
-export async function createCoastScene({ canvas, properties, reduce = false, mobile = false, onFrame, onPhase, onInteract, onProgress = () => {} }) {
+export async function createCoastScene({ canvas, properties, reduce = false, mobile = false, onFrame, onPhase, onVeil = () => {}, onInteract, onProgress = () => {} }) {
 	// geo.json is revalidated every load; its version stamp busts the long-cached images
 	// give the browser the main thread between build stages: many short tasks instead of one multi-second freeze
 	let __yt = performance.now();
@@ -2710,6 +2710,10 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 				if (current !== m) return;
 			}
 			sunTo(m.p.mood, instant ? 0 : 3.2);
+			// the descent crosses the coarse map while the relief tile and buildings fade in: hide it behind the
+			// page's title veil (raised only now — while the tile downloads the overview map stays on screen)
+			// and lift it once the detailed tile is in place (orbit start / late in the flight)
+			if (!instant && !reduce) onVeil(true);
 			const op = objectPose(m);
 			objBase = null;
 			// the detailed relief tile fades in while the camera is still descending, so the landing is already detailed
@@ -2751,22 +2755,32 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 					return p;
 				};
 				const look0 = c.clone().setY(c.y + 0.02);
-				await camTo({ pos: poseAt(0), tgt: look0 }, 3.2, op.via);
+				// the approach and the first part of the orbit pass the coarse map behind the title veil — skip that part
+				// of the orbit (start at K0) and lift the veil as the visible settle begins
+				const K0 = 0.38;
+				const lookAt = (k) => look0.clone().lerp(op.tgt, THREE.MathUtils.smoothstep(k, 0.45, 1));
+				await camTo({ pos: poseAt(K0), tgt: lookAt(K0) }, 3.2, op.via);
 				if (current !== m) return;
-				const st = { k: 0 };
+				gsap.delayedCall(0.2, () => current === m && onVeil(false));
+				const st = { k: K0 };
 				await new Promise((res) => {
 					tween = gsap.to(st, {
 						k: 1,
-						duration: 5.2,
-						ease: 'sine.inOut',
+						duration: 5.2 * (1 - K0) + 0.6,
+						ease: 'sine.out',
 						onUpdate() {
 							camera.position.copy(poseAt(st.k));
-							target.copy(look0).lerp(op.tgt, THREE.MathUtils.smoothstep(st.k, 0.45, 1));
+							target.copy(lookAt(st.k));
 						},
 						onComplete: res
 					});
 				});
-			} else await camTo(op, instant ? 0 : 3.4, op.via);
+			} else {
+				const lift = instant ? null : gsap.delayedCall(3.4 * 0.75, () => current === m && onVeil(false));
+				await camTo(op, instant ? 0 : 3.4, op.via);
+				lift?.kill();
+			}
+			onVeil(false);
 			early?.kill();
 			if (current !== m) return;
 			objBase = { pos: op.pos.clone(), tgt: op.tgt.clone() };

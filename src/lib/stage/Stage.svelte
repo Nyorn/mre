@@ -91,9 +91,14 @@
 			const hit = (top) => placed.some((r) => !(f.x + w / 2 < r.l || f.x - w / 2 > r.r || top + h < r.t || top > r.b));
 			while (hit(f.y - h - lift) && lift < 400) lift += h + 4;
 			const top = f.y - h - lift;
-			placed.push({ l: f.x - w / 2 - 6, r: f.x + w / 2 + 6, t: top - 2, b: top + h + 2 });
+			// page text/buttons (data-avoid) on narrow screens: slide the label to the right of its stem instead
+			const hitA = (l) => avoid.some((r) => !(l + w < r.l || l > r.r || top + h < r.t || top > r.b));
+			let dx = 0;
+			if (hitA(f.x - w / 2) && f.x + w + 8 < innerWidth && !hitA(f.x + 6)) dx = w / 2 + 6;
+			placed.push({ l: f.x - w / 2 + dx - 6, r: f.x + w / 2 + dx + 6, t: top - 2, b: top + h + 2 });
 			css(el, 'transform', `translate(${f.x.toFixed(1)}px, ${f.y.toFixed(1)}px)`);
 			css(el, '--lift', `${lift}px`);
+			css(el, '--dx', `${dx.toFixed(0)}px`);
 			css(el, 'visibility', 'visible');
 			shown.add(i);
 		}
@@ -249,7 +254,11 @@
 						reduce,
 						mobile,
 						onFrame,
-						onPhase: (p) => (stage.phase = p),
+						onPhase: (p) => {
+							stage.phase = p;
+							if (p !== 'flying') stage.veil = false; // failsafe: any end of the flight lifts the veil
+						},
+						onVeil: (v) => (stage.veil = v),
 						onInteract: () => (stage.explore = true),
 						onProgress: (v) => (prog = v)
 					})
@@ -316,6 +325,16 @@
 <div class="stage" class:fallback={!stage.webgl} aria-hidden="true">
 	<canvas bind:this={canvas}></canvas>
 	<div class="dim" style:opacity={stage.dim}></div>
+	<!-- title veil over the approach flight: the coarse map and streaming relief stay out of sight -->
+	<div class="veil" class:on={stage.veil}>
+		{#if current}
+			<div class="vcard">
+				<small>{current.place}</small>
+				<b>{current.title}</b>
+				<i></i>
+			</div>
+		{/if}
+	</div>
 </div>
 
 <div class="curtain" class:off={loaderOff || stage.cover} aria-hidden="true">
@@ -473,6 +492,60 @@
 	}
 	.fallback canvas {
 		display: none;
+	}
+	.veil {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		display: grid;
+		place-items: center;
+		pointer-events: none;
+		opacity: 0;
+		background: radial-gradient(90% 70% at 50% 50%, rgba(8, 16, 22, 0.9), #04090d 100%);
+		transition: opacity 1.4s var(--ease);
+	}
+	.veil.on {
+		opacity: 1;
+		transition: opacity 0.45s ease-out;
+	}
+	.vcard {
+		display: grid;
+		justify-items: center;
+		gap: 10px;
+		padding: 0 var(--gutter);
+		text-align: center;
+		translate: 0 8px;
+		transition: translate 1.4s var(--ease);
+	}
+	.veil.on .vcard {
+		translate: 0 0;
+	}
+	.vcard small {
+		color: var(--accent);
+		font-size: 13px;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+	}
+	.vcard b {
+		max-width: 16em;
+		font-size: clamp(24px, 3.2vw, 40px);
+		font-weight: 500;
+		line-height: 1.05;
+		letter-spacing: -0.03em;
+		text-wrap: balance;
+	}
+	.vcard i {
+		display: block;
+		width: 120px;
+		height: 1px;
+		margin-top: 8px;
+		background: linear-gradient(90deg, transparent, var(--accent), transparent);
+		background-size: 200% 100%;
+		animation: vsweep 1.6s linear infinite;
+	}
+	@keyframes vsweep {
+		from { background-position: 100% 0; }
+		to { background-position: -100% 0; }
 	}
 	.stage::after,
 	.stage::before {
@@ -983,6 +1056,7 @@
 		visibility: hidden;
 		text-decoration: none;
 		--lift: 0px;
+		--dx: 0px;
 	}
 	.stem {
 		position: absolute;
@@ -996,7 +1070,7 @@
 		position: absolute;
 		left: 0;
 		bottom: calc(8px + var(--lift));
-		translate: -50% 0;
+		translate: calc(-50% + var(--dx)) 0;
 		font-size: 13px;
 		white-space: nowrap;
 		padding: 6px 10px 6px 20px;

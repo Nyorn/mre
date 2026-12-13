@@ -127,8 +127,8 @@
 			<span class="w" style:--i={i}><span>{w}</span></span>{' '}
 		{/each}
 	</h1>
-	<p>Квартиры и дома у Чёрного моря. Подбираем жильё под ваши пожелания, проверяем документы и сопровождаем сделку от первого знакомства до получения ключей.</p>
-	<a class="cta hcta" href="#zayavka">Подобрать жильё</a>
+	<p data-avoid={heroOn ? "" : undefined}>Квартиры и дома у Чёрного моря. Подбираем жильё под ваши пожелания, проверяем документы и сопровождаем сделку от первого знакомства до получения ключей.</p>
+	<a class="cta hcta" href="#zayavka" data-avoid={heroOn ? "" : undefined}>Подобрать жильё</a>
 </section>
 
 <svelte:window onscroll={onScroll} onresize={onScroll} />
@@ -301,7 +301,7 @@
 	{/each}
 </nav>
 
-<section class="index" class:on={listOn} style:--inter={interAmt} class:away={scrolled > 0.08 && !stage.explore} class:gone={past > 0.05} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh">
+<section class="index" class:on={listOn} style:--inter={interAmt} class:away={scrolled > 0.08 && !stage.explore} class:gone={past > 0.05} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh" data-avoid={listOn && scrolled <= 0.08 ? "" : undefined}>
 	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? 'Скрыть' : 'Объекты'}</button>{/if}
 	<h2 id="objh">Объекты на карте</h2>
 	<ol>

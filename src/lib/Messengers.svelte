@@ -48,6 +48,10 @@
 		height: 18px;
 		flex: none;
 	}
+	.compact {
+		flex-wrap: nowrap; /* on narrow phones the two round icons stacked and covered the page text */
+		flex: none;
+	}
 	.compact a {
 		padding: 0;
 		width: 46px;
