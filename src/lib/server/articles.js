@@ -1,5 +1,6 @@
 // Journal articles: src/lib/articles/*.md (YAML-ish frontmatter + Markdown), rendered at build time.
 import { marked } from 'marked';
+import { LIVE } from './context.js';
 
 const files = import.meta.glob('../articles/*.md', { query: '?raw', import: 'default', eager: true });
 
@@ -77,6 +78,7 @@ const all = Object.entries(files)
 	})
 	.sort((a, b) => a.order - b.order || String(b.date).localeCompare(String(a.date)));
 
-/** list without bodies */
-export const articles = () => all.map(({ html, toc, ...a }) => a);
-export const article = (slug) => all.find((a) => a.slug === slug) ?? null;
+/** list without bodies. Live site: drafts (unchecked by the lawyer) are left out entirely; previews keep them. */
+const shown = LIVE ? all.filter((a) => !a.draft) : all;
+export const articles = () => shown.map(({ html, toc, ...a }) => a);
+export const article = (slug) => shown.find((a) => a.slug === slug) ?? null;

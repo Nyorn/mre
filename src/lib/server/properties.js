@@ -25,9 +25,10 @@ function directBeach(p, ctx) {
 }
 
 let cache;
+import { PREVIEW as CTX_PREVIEW } from './context.js';
 // Netlify deploy previews / branch deploys (CONTEXT ≠ production; local dev too): the unlisted demo object is shown
 // on the map and in lists with a «демо» mark, so the owner sees it next to real ones. Production keeps it link-only.
-const PREVIEW = process.env.CONTEXT !== 'production' && process.env.SHOW_DEMO !== '0';
+const PREVIEW = CTX_PREVIEW && process.env.SHOW_DEMO !== '0';
 export function getProperties() {
 	if (cache) return cache;
 	cache = properties.map((p) => {

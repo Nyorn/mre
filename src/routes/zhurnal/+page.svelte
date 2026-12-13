@@ -10,6 +10,7 @@
 	<meta name="description" content="Покупка квартиры в Болгарии без воды: расходы сверх цены, налоги владельца, такса поддержки, города побережья. Цифры с источниками." />
 	<meta property="og:title" content="Журнал Sea Estate" />
 	<meta property="og:description" content="Покупка, налоги и города болгарского побережья: цифры с источниками." />
+	{#if !data.list.length}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
 
 <section class="mast">
@@ -22,6 +23,9 @@
 </section>
 
 <div class="wrap">
+	{#if !data.list.length}
+		<p class="lead">Первые статьи готовятся к публикации.</p>
+	{/if}
 	{#if first}
 		<a class="feat" href="/zhurnal/{first.slug}">
 			<div class="ph">{#if first.cover}<Viz name={first.cover} alt="" w={1600} h={1000} />{/if}</div>

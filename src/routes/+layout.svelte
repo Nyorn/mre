@@ -14,13 +14,13 @@
 	let y = $state(0);
 	// printable cards (/objects/<slug>/kartochka): page only, no 3D stage / header / banner
 	const bare = $derived(page.url.pathname.endsWith('/kartochka'));
-	const nav = [
+	const nav = $derived([
 		{ href: '/', label: 'Объекты' },
 		{ href: '/#uslugi', label: 'Услуги' },
 		{ href: '/kak-kupit', label: 'Как купить' },
-		{ href: '/zhurnal', label: 'Журнал' },
+		...(data.journal ? [{ href: '/zhurnal', label: 'Журнал' }] : []),
 		{ href: '/kontakty', label: 'Связаться' }
-	];
+	]);
 	const isActive = (href) => (href.startsWith('/#') ? false : href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/objects') : page.url.pathname.startsWith(href));
 </script>
 

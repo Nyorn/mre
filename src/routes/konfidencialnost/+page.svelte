@@ -2,6 +2,7 @@
 	import { stage } from '#lib/stage/state.svelte.js';
 	import { reopenConsent, consent } from '#lib/consent.svelte.js';
 	import { CONTACTS } from '#lib/contacts.js';
+	let { data } = $props();
 	$effect(() => {
 		stage.dim = 0.86;
 	});
@@ -17,13 +18,13 @@
 <article class="page">
 	<p class="kicker">Документы</p>
 	<h1>Политика конфиденциальности</h1>
-	<p class="draft">Черновик: перед запуском проверяет юрист. Реквизиты компании — ⟦от владельца⟧.</p>
+	{#if data.preview}<p class="draft">Черновик: перед запуском проверяет юрист. Реквизиты компании — ⟦от владельца⟧.</p>{/if}
 
 	<section>
 		<h2>Кто обрабатывает данные</h2>
 		<p>
-			Sea Estate — ⟦юридическое лицо, ЕИК, адрес⟧. По вопросам о данных пишите на
-			<a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a>.
+			Sea Estate{#if data.preview} — ⟦юридическое лицо, ЕИК, адрес⟧{/if}. По вопросам о данных пишите на
+			<a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a>{#if !data.preview} или звоните {CONTACTS.phones[0].text}{/if}.
 		</p>
 	</section>
 
@@ -57,7 +58,7 @@
 
 	<section>
 		<h2>Сколько храним</h2>
-		<p>Заявки и переписку — ⟦2 года⟧ после последнего контакта, если не началась сделка. Документы по сделке — сколько требует закон Болгарии.</p>
+		<p>Заявки и переписку — {data.preview ? '⟦2 года⟧' : 'не дольше 2 лет'} после последнего контакта, если не началась сделка. Документы по сделке — сколько требует закон Болгарии.</p>
 	</section>
 
 	<section>
