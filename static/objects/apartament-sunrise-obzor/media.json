@@ -129,71 +129,71 @@
   {
    "src": "/objects/apartament-sunrise-obzor/c00.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c00-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c01.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c01-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c02.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c02-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c03.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c03-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c04.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c04-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c05.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c05-s.webp",
-   "w": 1280,
-   "h": 960,
+   "w": 2000,
+   "h": 1500,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c06.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c06-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c07.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c07-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c08.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c08-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   },
   {
    "src": "/objects/apartament-sunrise-obzor/c09.webp",
    "thumb": "/objects/apartament-sunrise-obzor/c09-s.webp",
-   "w": 960,
-   "h": 1280,
+   "w": 1500,
+   "h": 2000,
    "group": "complex"
   }
  ],
