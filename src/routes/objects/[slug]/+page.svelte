@@ -27,6 +27,9 @@
 		].filter((f) => f[1])
 	);
 	const photos = $derived(p.media?.photos ?? []);
+	// apartment shots vs complex common areas (pool, garden): one lightbox, two blocks on the page
+	const flat = $derived(photos.map((ph, i) => ({ ph, i })).filter((x) => x.ph.group !== 'complex'));
+	const common = $derived(photos.map((ph, i) => ({ ph, i })).filter((x) => x.ph.group === 'complex'));
 	const waText = $derived(`Здравствуйте! Интересует «${p.title}» (${p.place}${p.price ? `, ${eur(p.price)}` : ''}). Можно договориться о показе?`);
 	// transfer costs over the price: local tax 2–2.5 % + notary ~1 % + registry 0.1 % (verify with the notary)
 	let open = $state(-1);
@@ -282,14 +285,14 @@
 			</section>
 		{/if}
 
-		{#if photos.length}
+		{#if flat.length}
 			<section class="gallery" aria-label="Фотографии">
-				<h2>Фото <span>{photos.length}</span></h2>
+				<h2>Фото <span>{flat.length}</span></h2>
 				{#if p.demo}<p class="viz">Визуализации, созданные нейросетью для демонстрации подачи. Это не фото реального объекта.</p>{/if}
 				<div class="grid">
-					{#each photos as ph, i}
-						<button class:wide={i === 0} onclick={() => (open = i)} aria-label="Открыть фото {i + 1}">
-							<img src={i === 0 ? ph.src : ph.thumb} alt="{p.title}, фото {i + 1}" width={ph.w} height={ph.h} loading={i < 3 ? 'eager' : 'lazy'} decoding="async" />
+					{#each flat as { ph, i }, k}
+						<button class:wide={k === 0} onclick={() => (open = i)} aria-label="Открыть фото {k + 1}">
+							<img src={k === 0 ? ph.src : ph.thumb} alt="{p.title}, фото {k + 1}" width={ph.w} height={ph.h} loading={k < 3 ? 'eager' : 'lazy'} decoding="async" />
 						</button>
 					{/each}
 				</div>
@@ -315,6 +318,15 @@
 		{#if p.complex}
 			<section class="block">
 				<h2>Комплекс</h2>
+				{#if common.length}
+					<div class="cgrid">
+						{#each common as { ph, i }, k}
+							<button class:wide={k === 0} onclick={() => (open = i)} aria-label="Открыть фото комплекса {k + 1}">
+								<img src={k === 0 ? ph.src : ph.thumb} alt="{p.place}, территория комплекса, фото {k + 1}" width={ph.w} height={ph.h} loading="lazy" decoding="async" />
+							</button>
+						{/each}
+					</div>
+				{/if}
 				<ul class="chips">
 					{#each p.complex as h}<li>{h}</li>{/each}
 				</ul>
@@ -844,6 +856,36 @@
 		transition: scale 0.6s var(--ease);
 	}
 	.grid button:hover img {
+		scale: 1.04;
+	}
+	/* complex common areas: a compact strip of the same tiles */
+	.cgrid {
+		margin-bottom: 18px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+		grid-auto-flow: dense;
+		gap: 6px;
+	}
+	.cgrid button {
+		padding: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-in;
+		overflow: hidden;
+		aspect-ratio: 3 / 4;
+	}
+	.cgrid button.wide {
+		grid-column: span 2;
+		grid-row: span 2;
+	}
+	.cgrid img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+		transition: scale 0.6s var(--ease);
+	}
+	.cgrid button:hover img {
 		scale: 1.04;
 	}
 	.tour {

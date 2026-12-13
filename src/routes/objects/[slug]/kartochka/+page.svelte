@@ -19,7 +19,10 @@
 			const i = r?.photos?.find((k) => !idx.includes(k));
 			if (i !== undefined && photos[i]) idx.push(i);
 		}
-		for (let i = 0; idx.length < 6 && i < photos.length; i++) if (!idx.includes(i)) idx.push(i);
+		for (let i = 0; idx.length < 6 && i < photos.length; i++) if (!idx.includes(i) && photos[i].group !== 'complex') idx.push(i);
+		// the complex (pool) sells the flat: its first shot takes the 4th tile when there is one
+		const ci = photos.findIndex((ph) => ph.group === 'complex');
+		if (ci >= 0) idx.splice(3, 0, ci);
 		return idx.slice(0, 6).map((i) => photos[i]);
 	});
 	const facts = $derived(
