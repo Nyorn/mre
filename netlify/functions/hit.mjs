@@ -9,7 +9,7 @@ export const storeFor = (context) => getStore({ name: context?.deploy?.context =
 
 export default async (req, context) => {
 	if (req.method !== 'POST') return new Response('', { status: 405 });
-	if (/bot|crawl|spider|headless|lighthouse/i.test(req.headers.get('user-agent') || '')) return new Response('', { status: 204 });
+	if (/bot|crawl|spider|headless|lighthouse/i.test(req.headers.get('user-agent') || '')) return new Response(null, { status: 204 });
 	let b = {};
 	try {
 		b = JSON.parse((await req.text()).slice(0, 500));
@@ -29,7 +29,7 @@ export default async (req, context) => {
 		console.error('hit: blobs', err?.message);
 		return new Response(context?.deploy?.context === 'production' ? '' : String(err?.message || err).slice(0, 300), { status: 500 });
 	}
-	return new Response('', { status: 204 });
+	return new Response(null, { status: 204 });
 };
 
 export const config = { path: '/api/hit' };
