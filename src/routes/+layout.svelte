@@ -8,29 +8,46 @@
 	import { stage } from '#lib/stage/state.svelte.js';
 	import { onMount } from 'svelte';
 	import { trackContactLinks } from '#lib/track.js';
+	import { lang, path, L, pick, LANGS, LANG_SHORT, LANG_NAME, OG_LOCALE, localize } from '#lib/i18n/index.svelte.js';
 	onMount(trackContactLinks);
 
 	let { data, children } = $props();
 	let y = $state(0);
+	let langsOpen = $state(false);
 	// printable cards (/objects/<slug>/kartochka): page only, no 3D stage / header / banner
 	const bare = $derived(page.url.pathname.endsWith('/kartochka'));
+	const T = $derived(
+		pick({
+			ru: { objects: 'Объекты', services: 'Услуги', buy: 'Как купить', journal: 'Журнал', contact: 'Связаться', skip: 'К содержанию', home: 'Sea Estate, на главную', main: 'Основное', langs: 'Язык сайта' },
+			en: { objects: 'Properties', services: 'Services', buy: 'How to buy', journal: 'Journal', contact: 'Contact', skip: 'Skip to content', home: 'Sea Estate, home', main: 'Main', langs: 'Site language' },
+			bg: { objects: 'Имоти', services: 'Услуги', buy: 'Как да купите', journal: 'Журнал', contact: 'Контакти', skip: 'Към съдържанието', home: 'Sea Estate, начало', main: 'Основно', langs: 'Език на сайта' }
+		})
+	);
+	// the journal is Russian-only for now
 	const nav = $derived([
-		{ href: '/', label: 'Объекты' },
-		{ href: '/#uslugi', label: 'Услуги' },
-		{ href: '/kak-kupit', label: 'Как купить' },
-		...(data.journal ? [{ href: '/zhurnal', label: 'Журнал' }] : []),
-		{ href: '/kontakty', label: 'Связаться' }
+		{ href: '/', label: T.objects },
+		{ href: '/#uslugi', label: T.services },
+		{ href: '/kak-kupit', label: T.buy },
+		...(data.journal && lang() === 'ru' ? [{ href: '/zhurnal', label: T.journal }] : []),
+		{ href: '/kontakty', label: T.contact }
 	]);
-	const isActive = (href) => (href.startsWith('/#') ? false : href === '/' ? page.url.pathname === '/' || page.url.pathname.startsWith('/objects') : page.url.pathname.startsWith(href));
+	const isActive = (href) => (href.startsWith('/#') ? false : href === '/' ? path() === '/' || path().startsWith('/objects') : path().startsWith(href));
+	// pages that exist in every language (the journal and printable cards are Russian-only)
+	const multilingual = $derived(!path().startsWith('/zhurnal') && !bare);
+	const abs = (p) => `https://sea-estate.com${p === '/' ? '' : p}`;
 </script>
 
 <svelte:head>
-	<link rel="canonical" href="https://sea-estate.com{page.url.pathname === '/' ? '' : page.url.pathname}" />
+	<link rel="canonical" href={abs(page.url.pathname)} />
+	{#if multilingual}
+		{#each LANGS as l}<link rel="alternate" hreflang={l} href={abs(localize(path(), l))} />{/each}
+		<link rel="alternate" hreflang="x-default" href={abs(path())} />
+	{/if}
 	<meta property="og:site_name" content="Sea Estate" />
-	<meta property="og:locale" content="ru_RU" />
+	<meta property="og:locale" content={OG_LOCALE[lang()]} />
 	<meta property="og:url" content="https://sea-estate.com{page.url.pathname === '/' ? '' : page.url.pathname}" />
 	<meta name="twitter:card" content="summary_large_image" />
-	{#if !page.url.pathname.startsWith('/objects/')}
+	{#if !path().startsWith('/objects/')}
 		<meta property="og:type" content="website" />
 		<meta property="og:image" content="https://sea-estate.com/og/home.jpg" />
 		<meta property="og:image:width" content="1200" />
@@ -39,7 +56,7 @@
 	{/if}
 </svelte:head>
 
-<a class="skip-link" href="#main">К содержанию</a>
+<a class="skip-link" href="#main">{T.skip}</a>
 
 <svelte:window bind:scrollY={y} />
 
@@ -48,26 +65,46 @@
 {:else}
 <Stage properties={data.properties ?? []} />
 
-<header class:solid={(y > 40 && page.url.pathname !== '/') || stage.sheet} class:cine={stage.cine}>
-	<a class="mark" href="/" aria-label="Sea Estate, на главную"><Logo /></a>
-	<nav aria-label="Основное">
+<header class:solid={(y > 40 && path() !== '/') || stage.sheet} class:cine={stage.cine}>
+	<a class="mark" href={L('/')} aria-label={T.home}><Logo /></a>
+	<nav aria-label={T.main}>
 		<ul>
 			{#each nav as item}
 				<li>
-					<a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined}>
+					<a href={L(item.href)} aria-current={isActive(item.href) ? 'page' : undefined}>
 						<span>{item.label}</span><span aria-hidden="true">{item.label}</span>
 					</a>
 				</li>
 			{/each}
 		</ul>
 	</nav>
+	{#if multilingual}
+		<nav class="langs" class:open={langsOpen} aria-label={T.langs}>
+			{#each LANGS as l}
+				<a
+					href={localize(path(), l) + page.url.search}
+					hreflang={l}
+					lang={l}
+					title={LANG_NAME[l]}
+					aria-current={l === lang() ? 'true' : undefined}
+					onclick={(e) => {
+						// phones: the current language is a toggle that opens the other two
+						if (l === lang() && matchMedia('(max-width: 760px)').matches) {
+							e.preventDefault();
+							langsOpen = !langsOpen;
+						} else langsOpen = false;
+					}}>{LANG_SHORT[l]}</a
+				>
+			{/each}
+		</nav>
+	{/if}
 </header>
 
 <main id="main">
 	{@render children()}
 </main>
 
-{#if page.url.pathname !== '/'}
+{#if path() !== '/'}
 	<div class="sitefoot"><SiteFooter /></div>
 {/if}
 
@@ -152,6 +189,29 @@
 		height: 1px;
 		background: var(--accent);
 	}
+	header > nav:first-of-type {
+		margin-left: auto;
+	}
+	.langs {
+		display: flex;
+		gap: 2px;
+		margin-left: 22px;
+		margin-top: -3px;
+	}
+	.langs a {
+		font-size: 11.5px;
+		letter-spacing: 0.06em;
+		padding: 4px 5px;
+		color: var(--muted);
+		overflow: visible;
+	}
+	.langs a:hover {
+		color: var(--accent);
+	}
+	.langs a[aria-current] {
+		color: var(--ink);
+		box-shadow: inset 0 -1px 0 var(--accent);
+	}
 	main {
 		position: relative;
 		z-index: 5;
@@ -173,6 +233,28 @@
 		nav li:first-child,
 		nav li:nth-child(2) {
 			display: none;
+		}
+		.langs {
+			margin-left: 10px;
+			flex-direction: column;
+			position: relative;
+		}
+		.langs a {
+			order: 1;
+		}
+		.langs a[aria-current] {
+			order: 0;
+		}
+		.langs a[aria-current]::after {
+			content: ' ▾';
+			font-size: 9px;
+		}
+		.langs:not(.open) a:not([aria-current]) {
+			display: none;
+		}
+		.langs.open {
+			background: rgba(6, 19, 26, 0.9);
+			outline: 1px solid var(--line);
 		}
 	}
 	/* narrow phones (≤380px): the wordmark touched «Как купить» */
