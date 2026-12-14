@@ -1,5 +1,6 @@
-// Contacts in one place. ⚠ whatsapp / telegram are provisional (the sales number from the old site):
-// replace with the real WhatsApp number and Telegram @username when the owner confirms.
+// Contacts in one place. WhatsApp and Telegram = the owner's number …0006 (confirmed by Tyler).
+// Telegram opens t.me/+<number>: works only if the owner's Telegram lets everyone find him by number;
+// if he has a @username, put it in `telegram` — that link always works.
 export const CONTACTS = {
 	phones: [
 		{ label: 'Болгария', labels: { en: 'Bulgaria', bg: 'България' }, tel: '+359895340006', text: '+359 895 340 006' },
