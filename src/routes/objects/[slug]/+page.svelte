@@ -339,7 +339,7 @@
 	const flat = $derived(photos.map((ph, i) => ({ ph, i })).filter((x) => x.ph.group !== 'complex'));
 	const common = $derived(photos.map((ph, i) => ({ ph, i })).filter((x) => x.ph.group === 'complex'));
 	const waText = $derived(T.wa(lp.title, lp.place, p.price ? eur(p.price) : ''));
-	// transfer costs over the price: local tax 2–2.5 % + notary ~1 % + registry 0.1 % (verify with the notary)
+	// transfer costs over the price: local tax 3 % (coastal municipalities) + notary 0.5–0.8 % + registry 0.1 % (verify with the notary)
 	let open = $state(-1);
 	$effect(() => {
 		if (open >= 0) trackOnce('photos_open', { object: p.slug });
