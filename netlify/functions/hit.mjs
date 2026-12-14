@@ -20,10 +20,15 @@ export default async (req, context) => {
 	if (!EVENTS.has(e)) return new Response('', { status: 400 });
 	const k = `${e}|${clean(b.s, 40) || 'direct'}|${clean(b.o, 60)}`;
 	const day = new Date().toISOString().slice(0, 10);
-	const store = storeFor(context);
-	const tally = (await store.get(day, { type: 'json' })) || {};
-	tally[k] = (tally[k] || 0) + 1;
-	await store.setJSON(day, tally);
+	try {
+		const store = storeFor(context);
+		const tally = (await store.get(day, { type: 'json' })) || {};
+		tally[k] = (tally[k] || 0) + 1;
+		await store.setJSON(day, tally);
+	} catch (err) {
+		console.error('hit: blobs', err?.message);
+		return new Response(context?.deploy?.context === 'production' ? '' : String(err?.message || err).slice(0, 300), { status: 500 });
+	}
 	return new Response('', { status: 204 });
 };
 
