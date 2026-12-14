@@ -82,7 +82,7 @@
 		<nav class="langs" class:open={langsOpen} aria-label={T.langs}>
 			{#each LANGS as l}
 				<a
-					href={localize(path(), l) + page.url.search}
+					href={localize(path(), l)}
 					hreflang={l}
 					lang={l}
 					title={LANG_NAME[l]}
