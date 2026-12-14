@@ -8,8 +8,10 @@
 	import { stage } from '#lib/stage/state.svelte.js';
 	import { onMount } from 'svelte';
 	import { trackContactLinks } from '#lib/track.js';
+	import { countVisit } from '#lib/count.js';
 	import { lang, path, L, pick, LANGS, LANG_SHORT, LANG_NAME, OG_LOCALE, localize } from '#lib/i18n/index.svelte.js';
 	onMount(trackContactLinks);
+	onMount(countVisit);
 
 	let { data, children } = $props();
 	let y = $state(0);

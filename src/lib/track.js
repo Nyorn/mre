@@ -1,5 +1,6 @@
 // Analytics events → dataLayer (GTM → GA4 / Matomo). Nothing is pushed without analytics consent:
 // GTM replays the whole dataLayer when it loads, so queued pre-consent events would leak in later.
+import { countContact } from './count.js';
 const once = new Set();
 
 function allowed() {
@@ -12,6 +13,11 @@ function allowed() {
 
 /** track('terrace_view', { object: 'slug' }) */
 export function track(event, params = {}) {
+	// own anonymous contact counter runs regardless of consent (no cookies, no personal data)
+	if (event === 'messenger_click') countContact(params.channel);
+	else if (event === 'phone_click') countContact('phone');
+	else if (event === 'email_click') countContact('email');
+	else if (event === 'lead_submit') countContact('form');
 	if (!allowed()) return;
 	(window.dataLayer ||= []).push({ event, ...params });
 }

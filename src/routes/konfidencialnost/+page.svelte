@@ -23,7 +23,8 @@
 			what: [
 				['Заявка с сайта:', 'имя, телефон или ник в мессенджере, ваш вопрос, выбранные варианты (цель, бюджет, формат показа) и страница, с которой отправлена заявка.'],
 				['Переписка в WhatsApp и Telegram,', 'если вы пишете нам туда сами. Эти сервисы обрабатывают данные по своим правилам.'],
-				['Статистика посещений:', 'только если вы нажали «Принять всё» (см. ниже).']
+				['Статистика посещений:', 'только если вы нажали «Принять всё» (см. ниже).'],
+				['Анонимный счётчик сайта:', 'считаем только число визитов, источник перехода (например, сайт объявлений) и нажатия на кнопки связи. Без cookies, без IP-адреса и без данных о вас, поэтому согласие не нужно.']
 			],
 			whyH: 'Зачем и на каком основании',
 			why: 'Чтобы ответить на запрос, подобрать объекты и подготовить сделку. Это шаги по вашей просьбе до заключения договора (ст. 6(1)(b) GDPR). Статистику собираем на основании вашего согласия (ст. 6(1)(a)), его можно отозвать в любой момент.',
@@ -69,7 +70,8 @@
 			what: [
 				['Enquiries from the website:', 'your name, phone number or messenger username, your question, the options you chose (purpose, budget, viewing format) and the page the enquiry was sent from.'],
 				['WhatsApp and Telegram messages,', 'if you write to us there yourself. These services process data under their own rules.'],
-				['Visit statistics:', 'only if you clicked “Accept all” (see below).']
+				['Visit statistics:', 'only if you clicked “Accept all” (see below).'],
+				['Anonymous site counter:', 'we only count visits, the referring source (e.g. a listings site) and clicks on the contact buttons. No cookies, no IP address, nothing about you, so no consent is needed.']
 			],
 			whyH: 'Why and on what legal basis',
 			why: 'To answer your enquiry, find suitable properties and prepare the purchase. These are steps taken at your request before entering into a contract (Art. 6(1)(b) GDPR). Statistics are based on your consent (Art. 6(1)(a)), which you can withdraw at any time.',
@@ -115,7 +117,8 @@
 			what: [
 				['Запитване от сайта:', 'име, телефон или потребителско име в месинджър, вашият въпрос, избраните опции (цел, бюджет, начин на оглед) и страницата, от която е изпратено запитването.'],
 				['Кореспонденция в WhatsApp и Telegram,', 'ако сами ни пишете там. Тези услуги обработват данните по свои правила.'],
-				['Статистика на посещенията:', 'само ако сте натиснали „Приемам всички“ (вижте по-долу).']
+				['Статистика на посещенията:', 'само ако сте натиснали „Приемам всички“ (вижте по-долу).'],
+				['Анонимен брояч на сайта:', 'броим само посещенията, източника (напр. сайт за обяви) и натисканията на бутоните за контакт. Без бисквитки, без IP адрес и без данни за вас, затова не е нужно съгласие.']
 			],
 			whyH: 'Защо и на какво основание',
 			why: 'За да отговорим на запитването, да подберем имоти и да подготвим сделката. Това са стъпки по ваше искане преди сключването на договор (чл. 6, пар. 1, буква „б“ от GDPR). Статистиката събираме въз основа на вашето съгласие (чл. 6, пар. 1, буква „а“), което можете да оттеглите по всяко време.',
