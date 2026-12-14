@@ -149,7 +149,8 @@
 		return [...g.values()];
 	});
 	let openGroup = $state(null);
-	const fmtPrice = (n) => (n ? F().eur(n) : T.onRequest);
+	// round sums read better short: 116 тыс. € / 116k € / 116 хил. €
+	const fmtPrice = (n) => (n ? `${Math.round(n / 1000)}${{ ru: '\u00a0тыс.', en: 'k', bg: '\u00a0хил.' }[lang()]}\u00a0€` : T.onRequest);
 	// same rounding as geo/math.js formatDistance, in the current language
 	const fmtDist = (m) => {
 		const f = F();

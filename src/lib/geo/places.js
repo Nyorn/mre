@@ -23,10 +23,10 @@ export const PLACES = [
 		}
 	},
 	{
-		name: 'Шабла', lat: 43.539, lon: 28.535, tier: 2, kind: 'Посёлок · крайний север', about: 'Тихий север: лагуны, широкие пустые пляжи и самый восточный маяк Болгарии.',
+		name: 'Шабла', lat: 43.539, lon: 28.535, tier: 2, kind: 'Город · крайний север', about: 'Тихий север: лагуны, широкие пустые пляжи и самый восточный маяк Болгарии.',
 		i18n: {
-			en: { kind: 'Small town · far north', about: 'The quiet north: lagoons, wide empty beaches and Bulgaria’s easternmost lighthouse.' },
-			bg: { kind: 'Градче · краен север', about: 'Тихият север: лагуни, широки пусти плажове и най-източният фар на България.' }
+			en: { kind: 'Town · far north', about: 'The quiet north: lagoons, wide empty beaches and Bulgaria’s easternmost lighthouse.' },
+			bg: { kind: 'Град · краен север', about: 'Тихият север: лагуни, широки пусти плажове и най-източният фар на България.' }
 		}
 	},
 	{
@@ -58,10 +58,10 @@ export const PLACES = [
 		}
 	},
 	{
-		name: 'Обзор', lat: 42.82, lon: 27.88, tier: 2, kind: 'Посёлок · центр', about: 'Курортный посёлок с одним из самых длинных песчаных пляжей побережья.',
+		name: 'Обзор', lat: 42.82, lon: 27.88, tier: 2, kind: 'Город · центр', about: 'Курортный город с одним из самых длинных песчаных пляжей побережья.',
 		i18n: {
-			en: { kind: 'Small town · centre', about: 'A resort town with one of the longest sandy beaches on the coast.' },
-			bg: { kind: 'Градче · център', about: 'Курортно градче с един от най-дългите пясъчни плажове по крайбрежието.' }
+			en: { kind: 'Town · centre', about: 'A resort town with one of the longest sandy beaches on the coast.' },
+			bg: { kind: 'Град · център', about: 'Курортен град с един от най-дългите пясъчни плажове по крайбрежието.' }
 		}
 	},
 	{
