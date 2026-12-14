@@ -3,14 +3,73 @@
 	// Every field name must exist in every prerendered copy, so groups not shown go in as hidden empties.
 	import Messengers from '#lib/Messengers.svelte';
 	import { track, trackOnce } from '#lib/track.js';
-	/** ask: which chip groups to show — purpose, budget, visit */
+	import { lang, L, pick } from '#lib/i18n/index.svelte.js';
+	/** ask: which chip groups to show — purpose, budget, visit. subject goes to the managers' Telegram: keep it Russian */
 	let { subject = 'Общий вопрос', ask = ['purpose', 'budget'], waText = '' } = $props();
 	let status = $state('idle'); // idle | sending | done | error
+	// chip values stay Russian (managers read them in Telegram); only the visible labels follow the page language
 	const GROUPS = {
-		purpose: { label: 'Зачем покупаете', opts: ['Для жизни', 'Для отдыха', 'Для сдачи', 'Вложение'] },
-		budget: { label: 'Бюджет', opts: ['до 80 000 €', '80–150 000 €', 'больше 150 000 €'] },
-		visit: { label: 'Как показать', opts: ['Вживую', 'По видеосвязи', 'Пока только вопрос'] }
+		purpose: ['Для жизни', 'Для отдыха', 'Для сдачи', 'Вложение'],
+		budget: ['до 80 000 €', '80–150 000 €', 'больше 150 000 €'],
+		visit: ['Вживую', 'По видеосвязи', 'Пока только вопрос']
 	};
+	const DICT = {
+		ru: {
+			groups: {
+				purpose: { label: 'Зачем покупаете', opts: ['Для жизни', 'Для отдыха', 'Для сдачи', 'Вложение'] },
+				budget: { label: 'Бюджет', opts: ['до 80 000 €', '80–150 000 €', 'больше 150 000 €'] },
+				visit: { label: 'Как показать', opts: ['Вживую', 'По видеосвязи', 'Пока только вопрос'] }
+			},
+			done: 'Спасибо! Ответим в течение рабочего дня.',
+			honey: 'Не заполняйте:',
+			name: 'Имя',
+			contact: 'Телефон, WhatsApp или Telegram',
+			message: 'Вопрос (необязательно)',
+			sending: 'Отправляем…',
+			send: 'Отправить',
+			legal: 'Отправляя форму, вы соглашаетесь, что мы используем эти данные, чтобы ответить вам. Подробнее в',
+			policy: 'политике конфиденциальности',
+			err: 'Не отправилось. Попробуйте ещё раз или напишите нам напрямую.',
+			alt: 'Или напишите в мессенджер:'
+		},
+		en: {
+			groups: {
+				purpose: { label: 'Why are you buying', opts: ['To live in', 'For holidays', 'To let', 'As an investment'] },
+				budget: { label: 'Budget', opts: ['up to 80 000 €', '80–150 000 €', 'over 150 000 €'] },
+				visit: { label: 'How would you like to view', opts: ['In person', 'By video call', 'Just a question for now'] }
+			},
+			done: 'Thank you! We will reply within a working day.',
+			honey: 'Leave this empty:',
+			name: 'Name',
+			contact: 'Phone, WhatsApp or Telegram',
+			message: 'Question (optional)',
+			sending: 'Sending…',
+			send: 'Send',
+			legal: 'By sending this form, you agree that we will use these details to reply to you. More in our',
+			policy: 'privacy policy',
+			err: 'Something went wrong. Please try again or message us directly.',
+			alt: 'Or message us:'
+		},
+		bg: {
+			groups: {
+				purpose: { label: 'За какво купувате', opts: ['За живеене', 'За почивка', 'За отдаване под наем', 'Като инвестиция'] },
+				budget: { label: 'Бюджет', opts: ['до 80 000 €', '80–150 000 €', 'над 150 000 €'] },
+				visit: { label: 'Как да ви покажем имота', opts: ['На място', 'По видеовръзка', 'Засега само въпрос'] }
+			},
+			done: 'Благодарим ви! Ще отговорим в рамките на един работен ден.',
+			honey: 'Не попълвайте:',
+			name: 'Име',
+			contact: 'Телефон, WhatsApp или Telegram',
+			message: 'Въпрос (по желание)',
+			sending: 'Изпращаме…',
+			send: 'Изпрати',
+			legal: 'С изпращането на формата се съгласявате да използваме тези данни, за да ви отговорим. Повече в',
+			policy: 'политиката за поверителност',
+			err: 'Формата не се изпрати. Опитайте отново или ни пишете директно.',
+			alt: 'Или ни пишете в месинджър:'
+		}
+	};
+	const T = $derived(pick(DICT));
 
 	async function submit(e) {
 		e.preventDefault();
@@ -30,19 +89,20 @@
 </script>
 
 {#if status === 'done'}
-	<p class="done" role="status">Спасибо! Ответим в течение рабочего дня.</p>
+	<p class="done" role="status">{T.done}</p>
 {:else}
 	<form name="lead" method="POST" data-netlify="true" netlify-honeypot="company" onsubmit={submit} onfocusin={() => trackOnce('lead_start', { subject })}>
 		<input type="hidden" name="form-name" value="lead" />
 		<input type="hidden" name="subject" value={subject} />
-		<p class="visually-hidden"><label>Не заполняйте: <input name="company" tabindex="-1" autocomplete="off" /></label></p>
-		{#each Object.entries(GROUPS) as [name, g]}
+		<input type="hidden" name="lang" value={lang()} />
+		<p class="visually-hidden"><label>{T.honey} <input name="company" tabindex="-1" autocomplete="off" /></label></p>
+		{#each Object.entries(GROUPS) as [name, values]}
 			{#if ask.includes(name)}
 				<fieldset class="wide">
-					<legend>{g.label}</legend>
+					<legend>{T.groups[name].label}</legend>
 					<div class="chips">
-						{#each g.opts as o}
-							<label class="chip"><input type="radio" {name} value={o} /><span>{o}</span></label>
+						{#each values as o, i}
+							<label class="chip"><input type="radio" {name} value={o} /><span>{T.groups[name].opts[i]}</span></label>
 						{/each}
 					</div>
 				</fieldset>
@@ -51,30 +111,30 @@
 			{/if}
 		{/each}
 		<label>
-			<span>Имя</span>
+			<span>{T.name}</span>
 			<input name="name" required autocomplete="name" />
 		</label>
 		<label>
-			<span>Телефон, WhatsApp или Telegram</span>
+			<span>{T.contact}</span>
 			<input name="contact" required autocomplete="tel" />
 		</label>
 		<label class="wide">
-			<span>Вопрос (необязательно)</span>
+			<span>{T.message}</span>
 			<textarea name="message" rows="3"></textarea>
 		</label>
 		<button class="cta" type="submit" disabled={status === 'sending'}>
-			<span>{status === 'sending' ? 'Отправляем…' : 'Отправить'}</span><span class="arr">→</span>
+			<span>{status === 'sending' ? T.sending : T.send}</span><span class="arr">→</span>
 		</button>
 		<p class="legal wide">
-			Отправляя форму, вы соглашаетесь, что мы используем эти данные, чтобы ответить вам. Подробнее в
-			<a href="/konfidencialnost">политике конфиденциальности</a>.
+			{T.legal}
+			<a href={L('/konfidencialnost')}>{T.policy}</a>.
 		</p>
-		{#if status === 'error'}<p class="err" role="alert">Не отправилось. Попробуйте ещё раз или напишите нам напрямую.</p>{/if}
+		{#if status === 'error'}<p class="err" role="alert">{T.err}</p>{/if}
 	</form>
 {/if}
 <div class="alt">
-	<span>Или напишите в мессенджер:</span>
-	<Messengers text={waText || 'Здравствуйте! Интересует недвижимость у моря в Болгарии.'} where={subject} />
+	<span>{T.alt}</span>
+	<Messengers text={waText} where={subject} />
 </div>
 
 <style>

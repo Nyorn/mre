@@ -51,14 +51,14 @@ export const properties = [
 		fee: 1000,
 		line: 'Две спальни, большая терраса с видом на море и свой участок пляжа у комплекса.',
 		description:
-			'Просторный апартамент в большом курортном комплексе Обзора. Продаётся со всей мебелью и техникой: можно заезжать самому или сразу сдавать. Для владельцев и гостей можно докупить пакет «всё включено».',
+			'Просторный апартамент в большом курортном комплексе Обзора. Продаётся со всей мебелью и техникой: можно сразу жить самому или сдавать. Владельцы и гости могут докупить пакет «всё включено».',
 		layout: [
 			'Прихожая',
 			'Гостиная с полностью оборудованной кухней',
 			'Две спальни с выходом на большую террасу, частичный вид на море',
 			'Две ванные, в одной есть ванна'
 		],
-		complex: ['Свой участок пляжа с шезлонгами', '4 бассейна', 'Био-пруд с деревянными мостками', '2 ресторана', 'Анимация', '2 магазина'],
+		complex: ['Свой участок пляжа с шезлонгами', '4 бассейна', 'Биопруд с деревянными мостками', '2 ресторана', 'Анимация', '2 магазина'],
 		features: ['Кирпичный дом', 'Лифт', 'Парковка', 'Интернет', 'Охрана и видеонаблюдение', 'Контроль доступа'],
 		mood: 0.12, // Sunrise: раннее утро, солнце уже над морем
 		highlights: ['Свой участок пляжа с шезлонгами', 'Готов к сдаче: продаётся с мебелью и техникой', 'Без комиссии для покупателя'],
@@ -76,6 +76,52 @@ export const properties = [
 				{ id: 'bath', name: 'Ванная', note: 'ванна с душем', x: 0, y: 4, w: 2.2, h: 2.5, photos: [19, 20] }
 			]
 		},
+		i18n: {
+			en: {
+				title: 'Two-bedroom apartment at Sunrise',
+				type: 'Apartment',
+				floor: '3 of 7',
+				line: 'Two bedrooms, a large terrace with a sea view and the complex’s own section of beach.',
+				description:
+					'A spacious apartment in a large resort complex in Obzor. It is sold with all the furniture and appliances, so you can move in yourself or let it straight away. Owners and guests can add an all-inclusive package.',
+				layout: ['Entrance hall', 'Living room with a fully equipped kitchen', 'Two bedrooms opening onto a large terrace, partial sea view', 'Two bathrooms, one with a bath'],
+				complex: ['Own section of beach with sun loungers', '4 swimming pools', 'Natural pond with wooden walkways', '2 restaurants', 'Entertainment programme', '2 shops'],
+				features: ['Brick building', 'Lift', 'Parking', 'Internet', 'Security and CCTV', 'Access control'],
+				highlights: ['Own section of beach with sun loungers', 'Ready to let: sold with furniture and appliances', 'No commission for the buyer'],
+				rooms: {
+					terrace: { name: 'Terrace' },
+					bed1: { name: 'Bedroom', note: 'double bed, opens onto the terrace' },
+					bed2: { name: 'Second bedroom', note: 'sofa bed, opens onto the terrace' },
+					living: { name: 'Living room with kitchen', note: 'fully equipped kitchen, dining table' },
+					hall: { name: 'Entrance hall' },
+					wc: { name: 'Guest WC' },
+					bath: { name: 'Bathroom', note: 'bath with shower' }
+				},
+				panoNote: 'still from the owner’s video'
+			},
+			bg: {
+				title: 'Тристаен апартамент в Sunrise',
+				type: 'Апартамент',
+				floor: '3 от 7',
+				line: 'Две спални, голяма тераса с изглед към морето и собствен участък от плажа към комплекса.',
+				description:
+					'Просторен апартамент в голям курортен комплекс в Обзор. Продава се с всички мебели и техника: можете веднага да живеете в него или да го отдавате под наем. Собствениците и гостите могат да закупят допълнително пакет „всичко включено“.',
+				layout: ['Входно антре', 'Дневна с напълно оборудвана кухня', 'Две спални с излаз на голяма тераса, частичен изглед към морето', 'Две бани, едната с вана'],
+				complex: ['Собствен участък от плажа с шезлонги', '4 басейна', 'Биоезеро с дървени мостчета', '2 ресторанта', 'Анимация', '2 магазина'],
+				features: ['Тухлена сграда', 'Асансьор', 'Паркинг', 'Интернет', 'Охрана и видеонаблюдение', 'Контрол на достъпа'],
+				highlights: ['Собствен участък от плажа с шезлонги', 'Готов за отдаване: продава се с мебели и техника', 'Без комисиона за купувача'],
+				rooms: {
+					terrace: { name: 'Тераса' },
+					bed1: { name: 'Спалня', note: 'двойно легло, излаз на терасата' },
+					bed2: { name: 'Втора спалня', note: 'разтегателен диван, излаз на терасата' },
+					living: { name: 'Дневна с кухня', note: 'напълно оборудвана кухня, маса за хранене' },
+					hall: { name: 'Входно антре' },
+					wc: { name: 'Тоалетна за гости' },
+					bath: { name: 'Баня', note: 'вана с душ' }
+				},
+				panoNote: 'кадър от видео на собственика'
+			}
+		},
 		beachDirect: true,
 		listing: 'https://www.imot.bg/obiava-1c175924641161004-prodava-tristaen-apartament-oblast-burgas-gr-obzor-sunrise'
 	},
@@ -92,9 +138,9 @@ export const properties = [
 		floor: '2 из 5',
 		rooms: 2,
 		year: 2012,
-		line: 'Отдельная спальня, большая терраса из обеих комнат и тихий зелёный комплекс в десяти минутах от центра.',
+		line: 'Отдельная спальня, большая терраса с выходом из обеих комнат и тихий зелёный комплекс в десяти минутах от центра.',
 		description:
-			'Просторный двухкомнатный апартамент в спокойном зелёном комплексе Обзора. На ухоженной территории два бассейна, детская площадка, кафе, парковка, контроль доступа и видеонаблюдение. Прямо напротив магазин, который работает круглый год. Квартира продаётся с мебелью и техникой: в ней можно жить круглый год, отдыхать семьёй или сдавать её.',
+			'Просторный двухкомнатный апартамент в спокойном зелёном комплексе Обзора. На ухоженной территории два бассейна, детская площадка, кафе, парковка, контроль доступа и видеонаблюдение. Прямо напротив магазин, который работает круглый год. Квартира продаётся с мебелью и техникой: в ней можно жить постоянно, отдыхать семьёй или сдавать её.',
 		layout: [
 			'Прихожая',
 			'Просторная гостиная с кухонным уголком',
@@ -121,6 +167,50 @@ export const properties = [
 				{ id: 'wc', name: 'Гостевой санузел', x: 4, y: 5.5, w: 1.8, h: 1.6, photos: [14] }
 			]
 		},
+		i18n: {
+			en: {
+				title: 'One-bedroom apartment in Galeria',
+				type: 'Apartment',
+				floor: '2 of 5',
+				line: 'A separate bedroom, a large terrace reached from both rooms and a quiet, green complex ten minutes from the centre.',
+				description:
+					'A spacious one-bedroom apartment in a quiet, green complex in Obzor. The well-kept grounds have two swimming pools, a playground, a café, parking, access control and CCTV. Right across the road is a shop that is open all year. The apartment is sold with furniture and appliances: you can live here permanently, use it for family holidays or let it.',
+				layout: ['Entrance hall', 'Spacious living room with a kitchenette', 'Separate bedroom', 'Guest WC', 'Bathroom with bath and toilet, entered from the bedroom', 'Separate dressing area', 'Large terrace reached from both rooms'],
+				complex: ['2 swimming pools', 'Park inside the complex', 'Playground', 'Café', 'Parking', 'Access control and CCTV'],
+				features: ['Brick building', 'Shop across the road, open all year', '10 minutes’ walk to the centre'],
+				highlights: ['Under 1,000 € per m²', 'Quiet complex with a park and pools', 'No commission for the buyer'],
+				rooms: {
+					terrace: { name: 'Terrace' },
+					bed: { name: 'Bedroom', note: 'double bed, opens onto the terrace' },
+					living: { name: 'Living room with kitchen', note: 'sofa, dining table, kitchenette, opens onto the terrace' },
+					wardrobe: { name: 'Dressing room' },
+					bath: { name: 'Bathroom', note: 'with a bath, entered from the bedroom' },
+					hall: { name: 'Entrance hall', note: 'washing machine' },
+					wc: { name: 'Guest WC' }
+				}
+			},
+			bg: {
+				title: 'Двустаен апартамент в „Галерия“',
+				type: 'Апартамент',
+				floor: '2 от 5',
+				line: 'Самостоятелна спалня, голяма тераса с излаз от двете стаи и тих зелен комплекс на десет минути от центъра.',
+				description:
+					'Просторен двустаен апартамент в спокоен зелен комплекс в Обзор. В поддържания двор има два басейна, детска площадка, кафене, паркинг, контрол на достъпа и видеонаблюдение. Точно отсреща има магазин, който работи целогодишно. Апартаментът се продава с мебели и техника: в него можете да живеете постоянно, да почивате със семейството си или да го отдавате под наем.',
+				layout: ['Входно антре', 'Просторна дневна с кухненски бокс', 'Самостоятелна спалня', 'Тоалетна за гости', 'Баня с вана и тоалетна, вход от спалнята', 'Отделен гардеробен кът', 'Голяма тераса с излаз от двете стаи'],
+				complex: ['2 басейна', 'Вътрешен парк', 'Детска площадка', 'Кафене', 'Паркинг', 'Контрол на достъпа и видеонаблюдение'],
+				features: ['Тухлена сграда', 'Магазин отсреща, целогодишно', '10 минути пеша до центъра'],
+				highlights: ['Цена под 1 000 € на м²', 'Спокоен комплекс с парк и басейни', 'Без комисиона за купувача'],
+				rooms: {
+					terrace: { name: 'Тераса' },
+					bed: { name: 'Спалня', note: 'двойно легло, излаз на терасата' },
+					living: { name: 'Дневна с кухня', note: 'диван, маса за хранене, кухненски бокс, излаз на терасата' },
+					wardrobe: { name: 'Гардеробна' },
+					bath: { name: 'Баня', note: 'с вана, вход от спалнята' },
+					hall: { name: 'Входно антре', note: 'перална машина' },
+					wc: { name: 'Тоалетна за гости' }
+				}
+			}
+		},
 		listing: 'https://www.imot.bg/obiava-1b179550629503790-prodava-dvustaen-apartament-oblast-burgas-gr-obzor-k-k-galeriya'
 	},
 	{
@@ -134,13 +224,13 @@ export const properties = [
 		lon: 27.878215,
 		price: null,
 		area: null,
-		floor: '2 этаж',
+		floor: '2-й этаж',
 		rooms: 2,
 		year: 2012,
 		fee: 800,
-		line: 'Светлый апартамент с отдельной спальней и большой террасой из обеих комнат, полностью обставлен, десять минут пешком до центра.',
+		line: 'Светлый апартамент с отдельной спальней и большой террасой, на которую выходят обе комнаты. Полностью обставлен, до центра десять минут пешком.',
 		description:
-			'Просторный двухкомнатный апартамент в одном из самых востребованных комплексов Обзора. На ухоженной зелёной территории два бассейна, детская площадка, кафе, парковка, контроль доступа и видеонаблюдение. Прямо напротив комплекса магазин, который работает круглый год. Квартира продаётся полностью обставленной и оборудованной: в ней можно жить круглый год, отдыхать семьёй или сдавать её.',
+			'Просторный двухкомнатный апартамент в спокойном зелёном комплексе Обзора. На ухоженной территории два бассейна, детская площадка, кафе, парковка, контроль доступа и видеонаблюдение. Прямо напротив комплекса магазин, который работает круглый год. Квартира продаётся полностью обставленной и оборудованной: в ней можно жить постоянно, отдыхать семьёй или сдавать её.',
 		layout: [
 			'Прихожая',
 			'Просторная гостиная с кухонным уголком',
@@ -166,6 +256,50 @@ export const properties = [
 				{ id: 'hall', name: 'Прихожая', x: 5.8, y: 5.5, w: 3.7, h: 1.6, photos: [8] },
 				{ id: 'wc', name: 'Гостевой санузел', x: 4, y: 5.5, w: 1.8, h: 1.6, photos: [] }
 			]
+		},
+		i18n: {
+			en: {
+				title: 'One-bedroom apartment with a sunny terrace in Galeria',
+				type: 'Apartment',
+				floor: '2nd floor',
+				line: 'A bright apartment with a separate bedroom and a large terrace that both rooms open onto. Fully furnished, ten minutes’ walk to the centre.',
+				description:
+					'A spacious one-bedroom apartment in a quiet, green complex in Obzor. The well-kept grounds have two swimming pools, a playground, a café, parking, access control and CCTV. Right across from the complex is a shop that is open all year. The apartment is sold fully furnished and equipped: you can live here permanently, use it for family holidays or let it.',
+				layout: ['Entrance hall', 'Spacious living room with a kitchenette', 'Separate bedroom', 'Guest WC', 'Bathroom with bath and toilet, entered from the bedroom', 'Separate dressing area', 'Large terrace reached from both rooms'],
+				complex: ['2 swimming pools', 'Landscaped grounds', 'Playground', 'Café', 'Parking', 'Access control and CCTV'],
+				features: ['Fully furnished and equipped', 'Shop across the road, open all year', '10 minutes’ walk to the centre'],
+				highlights: ['Ready to move in or let', 'Quiet complex with pools', 'No commission for the buyer'],
+				rooms: {
+					terrace: { name: 'Terrace' },
+					bed: { name: 'Bedroom', note: 'double bed, opens onto the terrace' },
+					living: { name: 'Living room with kitchen', note: 'sofa, dining table, kitchenette, opens onto the terrace' },
+					wardrobe: { name: 'Dressing room' },
+					bath: { name: 'Bathroom', note: 'with a bath, entered from the bedroom' },
+					hall: { name: 'Entrance hall' },
+					wc: { name: 'Guest WC' }
+				}
+			},
+			bg: {
+				title: 'Двустаен апартамент със слънчева тераса в „Галерия“',
+				type: 'Апартамент',
+				floor: '2-ри етаж',
+				line: 'Светъл апартамент със самостоятелна спалня и голяма тераса, към която излизат двете стаи. Напълно обзаведен, на десет минути пеша от центъра.',
+				description:
+					'Просторен двустаен апартамент в спокоен зелен комплекс в Обзор. В поддържания двор има два басейна, детска площадка, кафене, паркинг, контрол на достъпа и видеонаблюдение. Точно срещу комплекса има магазин, който работи целогодишно. Апартаментът се продава напълно обзаведен и оборудван: в него можете да живеете постоянно, да почивате със семейството си или да го отдавате под наем.',
+				layout: ['Входно антре', 'Просторна дневна с кухненски бокс', 'Самостоятелна спалня', 'Тоалетна за гости', 'Баня с вана и тоалетна, вход от спалнята', 'Отделен гардеробен кът', 'Голяма тераса с излаз от двете стаи'],
+				complex: ['2 басейна', 'Озеленен двор', 'Детска площадка', 'Кафене', 'Паркинг', 'Контрол на достъпа и видеонаблюдение'],
+				features: ['Напълно обзаведен и оборудван', 'Магазин отсреща, целогодишно', '10 минути пеша до центъра'],
+				highlights: ['Готов за нанасяне или отдаване под наем', 'Спокоен комплекс с басейни', 'Без комисиона за купувача'],
+				rooms: {
+					terrace: { name: 'Тераса' },
+					bed: { name: 'Спалня', note: 'двойно легло, излаз на терасата' },
+					living: { name: 'Дневна с кухня', note: 'диван, маса за хранене, кухненски бокс, излаз на терасата' },
+					wardrobe: { name: 'Гардеробна' },
+					bath: { name: 'Баня', note: 'с вана, вход от спалнята' },
+					hall: { name: 'Входно антре' },
+					wc: { name: 'Тоалетна за гости' }
+				}
+			}
 		}
 	},
 	{
@@ -187,7 +321,7 @@ export const properties = [
 		rooms: 2,
 		year: 2019,
 		fee: 1100,
-		line: 'Терраса на марину и открытое море, рассвет прямо из воды и пляж в нескольких минутах пешком.',
+		line: 'Терраса с видом на марину и открытое море, солнце встаёт прямо из воды, до пляжа несколько минут пешком.',
 		description:
 			'Светлый апартамент после ремонта в современном комплексе у марины Святого Власа. Гостиная с кухней и обе спальни выходят на большую террасу с видом на яхты и море. Продаётся с мебелью и техникой: можно жить, отдыхать семьёй или сдавать. Горы подходят к самому морю, поэтому здесь тише и зеленее, чем в соседних курортах.',
 		layout: [
@@ -212,6 +346,50 @@ export const properties = [
 				{ id: 'bath', name: 'Ванная', note: 'душ', x: 3.8, y: 5, w: 2.4, h: 2, photos: [6] },
 				{ id: 'hall', name: 'Прихожая', x: 6.2, y: 5, w: 3.8, h: 2, photos: [7] }
 			]
+		},
+		i18n: {
+			en: {
+				title: 'Two-bedroom apartment by the marina',
+				type: 'Apartment',
+				floor: '4 of 6',
+				line: 'A terrace looking over the marina and the open sea, the sun rising straight out of the water, and a few minutes’ walk to the beach.',
+				description:
+					'A bright, renovated apartment in a modern complex by the marina in Sveti Vlas. The living room with kitchen and both bedrooms open onto a large terrace overlooking the yachts and the sea. It is sold with furniture and appliances: live here, use it for family holidays or let it. The mountains come right down to the sea, so it is quieter and greener here than in the neighbouring resorts.',
+				layout: ['Entrance hall with a built-in wardrobe', 'Living room with kitchen and dining area', 'Bedroom opening onto the terrace', 'Second bedroom', 'Shower room', '14 m² terrace overlooking the marina and the sea'],
+				complex: ['Swimming pool with sun loungers', 'Landscaped grounds', 'Parking', 'Lift', 'Access control and CCTV'],
+				features: ['Renovated in 2024', 'Air conditioning in every room', 'Furniture and appliances included', 'Marina and restaurants 5 minutes away'],
+				highlights: ['Marina and sea view from the terrace', 'A few minutes’ walk to the beach', 'No commission for the buyer'],
+				rooms: {
+					terrace: { name: 'Terrace' },
+					bed: { name: 'Bedroom', note: 'double bed, opens onto the terrace' },
+					living: { name: 'Living room with kitchen', note: 'dining table, opens onto the terrace' },
+					bed2: { name: 'Second bedroom' },
+					bath: { name: 'Bathroom', note: 'shower' },
+					hall: { name: 'Entrance hall' }
+				},
+				panoNote: 'visualisation'
+			},
+			bg: {
+				title: 'Двустаен апартамент до марината',
+				type: 'Апартамент',
+				floor: '4 от 6',
+				line: 'Тераса с изглед към марината и откритото море, слънцето изгрява направо от водата, а до плажа има няколко минути пеша.',
+				description:
+					'Светъл апартамент след ремонт в модерен комплекс до марината на Свети Влас. Дневната с кухня и двете спални излизат на голяма тераса с изглед към яхтите и морето. Продава се с мебели и техника: можете да живеете в него, да почивате със семейството си или да го отдавате под наем. Планината стига до самото море, затова тук е по-тихо и по-зелено, отколкото в съседните курорти.',
+				layout: ['Входно антре с вграден гардероб', 'Дневна с кухня и трапезария', 'Спалня с излаз на терасата', 'Втора спалня', 'Баня с душ', 'Тераса 14 м² с изглед към марината и морето'],
+				complex: ['Басейн с шезлонги', 'Озеленен двор', 'Паркинг', 'Асансьор', 'Контрол на достъпа и видеонаблюдение'],
+				features: ['Ремонт от 2024 година', 'Климатици във всички стаи', 'Мебелите и техниката са включени', 'Марината и ресторантите са на 5 минути'],
+				highlights: ['Изглед към марината и морето от терасата', 'Плажът е на няколко минути пеша', 'Без комисиона за купувача'],
+				rooms: {
+					terrace: { name: 'Тераса' },
+					bed: { name: 'Спалня', note: 'двойно легло, излаз на терасата' },
+					living: { name: 'Дневна с кухня', note: 'маса за хранене, излаз на терасата' },
+					bed2: { name: 'Втора спалня' },
+					bath: { name: 'Баня', note: 'душ' },
+					hall: { name: 'Входно антре' }
+				},
+				panoNote: 'визуализация'
+			}
 		}
 	}
 ];

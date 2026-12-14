@@ -29,7 +29,7 @@
 		[
 			['Цена', price, p.price && p.area ? `${eur(p.price / p.area)} за м²` : null],
 			['Площадь', p.area ? `${p.area} м²` : null],
-			['Комнат', p.rooms ? `${p.rooms}` : null, p.rooms ? `${p.rooms - 1} ${p.rooms - 1 === 1 ? 'спальня' : 'спальни'}` : null],
+			['Комнат', p.rooms ? `${p.rooms}` : null, p.rooms > 1 ? `${p.rooms - 1} ${p.rooms - 1 === 1 ? 'спальня' : p.rooms - 1 < 5 ? 'спальни' : 'спален'}` : null],
 			['Этаж', p.floor],
 			['До моря', formatDistance(p.sea.meters), p.ctx?.beach ? `пляж ${p.ctx.beach.min} мин пешком` : null],
 			['Дом сдан', p.year ? `${p.year}` : null],
@@ -88,7 +88,7 @@
 				{/if}
 			</div>
 		</div>
-		<footer class="foot"><span>Цены и площади — по документам и объявлению владельца, {today}</span><span>1 / 3</span></footer>
+		<footer class="foot"><span>Цены и площади по документам и объявлению владельца, {today}</span><span>1 / 3</span></footer>
 	</section>
 
 	<!-- 2 -->
@@ -161,10 +161,10 @@
 			</div>
 			<div>
 				<h2>Посмотреть вживую или по видеосвязи</h2>
-				<p>3D-модель, вид с террасы, маршрут до моря и все фото — по QR-коду или на <b>{data.url.replace('https://', '')}</b></p>
+				<p>3D-модель, вид с террасы, маршрут до моря и все фото доступны по QR-коду или на <b>{data.url.replace('https://', '')}</b></p>
 				<ul class="tel">
 					{#each CONTACTS.phones as c}<li>{c.text}<small>{c.label}</small></li>{/each}
-					<li>{CONTACTS.email}<small>Почта · пишите и в WhatsApp, Telegram</small></li>
+					<li>{CONTACTS.email}<small>Почта · пишите также в WhatsApp и Telegram</small></li>
 				</ul>
 				<p class="fine">Для покупателя без комиссии. Проверяем документы и сопровождаем сделку до получения ключей.</p>
 			</div>

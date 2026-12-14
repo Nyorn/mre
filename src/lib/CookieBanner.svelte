@@ -2,6 +2,31 @@
 	import { consent, initConsent, choose } from '#lib/consent.svelte.js';
 	import { onMount } from 'svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
+	import { L, pick } from '#lib/i18n/index.svelte.js';
+	const DICT = {
+		ru: {
+			aria: 'Настройки cookies',
+			text: 'Статистику (Google, Matomo) включаем только с вашего согласия, необходимые cookies работают всегда.',
+			more: 'Подробнее',
+			all: 'Принять всё',
+			necessary: 'Только необходимые'
+		},
+		en: {
+			aria: 'Cookie settings',
+			text: 'We switch on statistics (Google, Matomo) only with your consent. Necessary cookies are always on.',
+			more: 'Learn more',
+			all: 'Accept all',
+			necessary: 'Necessary only'
+		},
+		bg: {
+			aria: 'Настройки на бисквитките',
+			text: 'Включваме статистиката (Google, Matomo) само с вашето съгласие, а необходимите бисквитки работят винаги.',
+			more: 'Научете повече',
+			all: 'Приемам всички',
+			necessary: 'Само необходимите'
+		}
+	};
+	const T = $derived(pick(DICT));
 	onMount(initConsent);
 	// not over the loader / the 3D reveal: ask as the curtain lifts
 	let late = $state(false);
@@ -13,13 +38,13 @@
 </script>
 
 {#if consent.open && late}
-	<div class="cb" data-avoid role="dialog" aria-live="polite" aria-label="Настройки cookies">
+	<div class="cb" data-avoid role="dialog" aria-live="polite" aria-label={T.aria}>
 		<p>
-			Статистику (Google, Matomo) включаем только с вашего согласия, необходимые cookies — всегда. <a href="/konfidencialnost#cookies">Подробнее</a>
+			{T.text} <a href={L('/konfidencialnost#cookies')}>{T.more}</a>
 		</p>
 		<div class="b">
-			<button class="pri" onclick={() => choose('all')}>Принять всё</button>
-			<button onclick={() => choose('necessary')}>Только необходимые</button>
+			<button class="pri" onclick={() => choose('all')}>{T.all}</button>
+			<button onclick={() => choose('necessary')}>{T.necessary}</button>
 		</div>
 	</div>
 {/if}

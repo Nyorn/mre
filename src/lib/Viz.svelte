@@ -1,6 +1,10 @@
 <script>
 	// Atmosphere image made with an image model: always labelled as a visualisation, never passed off as a photo.
-	let { name, alt = '', w = 1920, h = 823, caption = 'визуализация', eager = false, cls = '' } = $props();
+	import { pick } from '#lib/i18n/index.svelte.js';
+	const CAPTION = { ru: 'визуализация', en: 'visualisation', bg: 'визуализация' };
+	// caption: omit for the default label in the current language, pass '' to hide it
+	let { name, alt = '', w = 1920, h = 823, caption = undefined, eager = false, cls = '' } = $props();
+	const cap = $derived(caption ?? pick(CAPTION));
 </script>
 
 <figure class="viz {cls}">
@@ -14,7 +18,7 @@
 		loading={eager ? 'eager' : 'lazy'}
 		decoding="async"
 	/>
-	{#if caption}<figcaption>{caption}</figcaption>{/if}
+	{#if cap}<figcaption>{cap}</figcaption>{/if}
 </figure>
 
 <style>

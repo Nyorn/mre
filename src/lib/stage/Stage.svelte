@@ -1,15 +1,109 @@
 <script>
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
 	import { stage, sceneRef } from './state.svelte.js';
-	import { formatDistance, metersBetween } from '#lib/geo/math.js';
-	import { PLACES, AIRPORTS } from '#lib/geo/places.js';
+	import { metersBetween } from '#lib/geo/math.js';
+	import { PLACES, AIRPORTS, placeText } from '#lib/geo/places.js';
 	import { COAST_VB, COAST_PATHS } from './coast-path.js';
+	import { lang, path, L, F, pick, LOCALE } from '#lib/i18n/index.svelte.js';
+	import { localProp } from '#lib/i18n/props.js';
+	import { placeName } from '#lib/i18n/places.js';
 
-	const placeInfo = PLACES.map((pl) => {
-		const ap = AIRPORTS.map((a) => ({ a, m: metersBetween([pl.lat, pl.lon], [a.lat, a.lon]) })).sort((x, y) => x.m - y.m)[0];
-		return { ...pl, airport: `${Math.max(1, Math.round(ap.m / 1000))} км до аэропорта ${ap.a.name}` };
-	});
+	const DICT = {
+		ru: {
+			airport: (km, a) => `${km} км до аэропорта ${a}`,
+			onRequest: 'цена по запросу',
+			toSea: 'до моря',
+			demo: ' (демо)',
+			count: (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'объект' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'объекта' : 'объектов'}`,
+			pinsNav: 'Объекты на карте',
+			loading: 'Собираем побережье',
+			country: 'Болгария',
+			hintExplore: 'Колесо: ближе · правая кнопка: поворот',
+			hintStory: 'Колесо: время суток · потяните карту, чтобы исследовать её самому',
+			back: 'Вернуться к истории',
+			explore: 'Исследовать карту',
+			view: 'Ракурс',
+			tiltUp: 'Наклонить выше',
+			tiltDown: 'Наклонить ниже',
+			left: 'Повернуть влево',
+			right: 'Повернуть вправо',
+			dial: 'Перетащите, чтобы вращать и наклонять',
+			north: 'С',
+			zoomIn: 'Ближе',
+			zoomOut: 'Дальше',
+			soundOff: 'Выключить звук моря',
+			soundOnAria: 'Включить звук моря',
+			soundLabel: 'Звук моря',
+			soundBtn: 'Включить звук',
+			skip: 'Пропустить'
+		},
+		en: {
+			airport: (km, a) => `${km} km to ${a} Airport`,
+			onRequest: 'price on request',
+			toSea: 'to the sea',
+			demo: ' (demo)',
+			count: (n) => `${n} ${n === 1 ? 'property' : 'properties'}`,
+			pinsNav: 'Properties on the map',
+			loading: 'Loading the coast',
+			country: 'Bulgaria',
+			hintExplore: 'Scroll: zoom · right button: rotate',
+			hintStory: 'Scroll: time of day · drag the map to explore it yourself',
+			back: 'Back to the story',
+			explore: 'Explore the map',
+			view: 'View',
+			tiltUp: 'Tilt up',
+			tiltDown: 'Tilt down',
+			left: 'Rotate left',
+			right: 'Rotate right',
+			dial: 'Drag to rotate and tilt',
+			north: 'N',
+			zoomIn: 'Zoom in',
+			zoomOut: 'Zoom out',
+			soundOff: 'Turn off the sound of the sea',
+			soundOnAria: 'Turn on the sound of the sea',
+			soundLabel: 'Sound of the sea',
+			soundBtn: 'Turn on sound',
+			skip: 'Skip'
+		},
+		bg: {
+			airport: (km, a) => `${km} км до летище ${a}`,
+			onRequest: 'цена при запитване',
+			toSea: 'до морето',
+			demo: ' (демо)',
+			count: (n) => `${n} ${n === 1 ? 'обект' : 'обекта'}`,
+			pinsNav: 'Обекти на картата',
+			loading: 'Подготвяме брега',
+			country: 'България',
+			hintExplore: 'Колелце: приближаване · десен бутон: завъртане',
+			hintStory: 'Колелце: време от денонощието · плъзнете картата, за да я разгледате сами',
+			back: 'Обратно към историята',
+			explore: 'Разгледайте картата',
+			view: 'Ракурс',
+			tiltUp: 'Наклон нагоре',
+			tiltDown: 'Наклон надолу',
+			left: 'Завъртане наляво',
+			right: 'Завъртане надясно',
+			dial: 'Плъзнете, за да въртите и накланяте',
+			north: 'С',
+			zoomIn: 'Приближаване',
+			zoomOut: 'Отдалечаване',
+			soundOff: 'Изключване на звука на морето',
+			soundOnAria: 'Включване на звука на морето',
+			soundLabel: 'Звук на морето',
+			soundBtn: 'Включване на звука',
+			skip: 'Пропускане'
+		}
+	};
+	const T = $derived(pick(DICT));
+
+	// nearest airport per place (language-free), then labels in the current language
+	const placeAir = PLACES.map((pl) => AIRPORTS.map((a) => ({ a, m: metersBetween([pl.lat, pl.lon], [a.lat, a.lon]) })).sort((x, y) => x.m - y.m)[0]);
+	const placeInfo = $derived(
+		PLACES.map((pl, i) => {
+			const lg = lang(), ap = placeAir[i];
+			return { ...pl, ...placeText(pl, lg), name: placeName(pl.name, lg), airport: T.airport(Math.max(1, Math.round(ap.m / 1000)), placeName(ap.a.name, lg)) };
+		})
+	);
 	let hover = $state(-1);
 	let cardEl = $state();
 	let compassEl = $state();
@@ -23,8 +117,8 @@
 		soundOn = amb.toggle();
 	}
 	$effect(() => {
-		const d = stage.day, path = page.url.pathname;
-		amb?.setNight(path === '/' ? Math.min(1, Math.max(0, (d - 0.72) / 0.2)) : 0);
+		const d = stage.day, p = path();
+		amb?.setNight(p === '/' ? Math.min(1, Math.max(0, (d - 0.72) / 0.2)) : 0);
 	});
 
 	let { properties } = $props();
@@ -35,11 +129,12 @@
 	let horizonEl;
 	let coordsEl;
 	let townsEl;
-	let clock = $state('');
+	let now = $state(null);
+	const clock = $derived(now ? new Intl.DateTimeFormat(LOCALE[lang()], { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit' }).format(now) : '');
 	let tapeValue = $state('');
 	let horizonDrawn = $state(false);
 
-	const showPins = $derived(stage.phase === 'over' && page.url.pathname === '/' && !stage.sheet);
+	const showPins = $derived(stage.phase === 'over' && path() === '/' && !stage.sheet);
 	// a story chapter's text is on screen (phones: keep map labels out of the lower half)
 	const storyText = $derived(showPins && stage.day > 0.05 && !stage.explore);
 	const pinPlaces = new Set(properties.map((p) => p.place));
@@ -54,7 +149,14 @@
 		return [...g.values()];
 	});
 	let openGroup = $state(null);
-	const fmtPrice = (n) => (n ? `${Math.round(n / 1000)} тыс. €` : 'цена по запросу');
+	const fmtPrice = (n) => (n ? F().eur(n) : T.onRequest);
+	// same rounding as geo/math.js formatDistance, in the current language
+	const fmtDist = (m) => {
+		const f = F();
+		if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)} ${f.m}`;
+		const d = m < 10000 ? 1 : 0;
+		return `${f.num(m / 1000, { minimumFractionDigits: d, maximumFractionDigits: d })} ${f.km}`;
+	};
 	const showSkip = $derived(stage.phase === 'intro' || stage.phase === 'turn');
 	const slugFromPath = (p) => (p.startsWith('/objects/') ? p.slice(9).replace(/[/]$/, '') : null);
 
@@ -142,7 +244,8 @@
 		}
 		if (ctxEl) {
 			const L = stage.phase === 'object' ? frame.ctx : [];
-			if (ctxEl.children.length !== L.length) {
+			if (ctxEl.children.length !== L.length || ctxEl.__lang !== curLang) {
+				ctxEl.__lang = curLang;
 				ctxEl.replaceChildren(
 					...L.map((l) => {
 						const d = document.createElement('div');
@@ -177,7 +280,7 @@
 		const t0 = performance.now(), dur = 1100;
 		const step = (t) => {
 			const k = Math.min(1, (t - t0) / dur), e = 1 - (1 - k) ** 3;
-			tapeValue = formatDistance(Math.max(10, meters * e));
+			tapeValue = fmtDist(Math.max(10, meters * e));
 			if (k < 1) requestAnimationFrame(step);
 		};
 		requestAnimationFrame(step);
@@ -216,13 +319,24 @@
 	let lastPath = null;
 	const matchMediaCoarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 	$effect(() => {
-		const path = page.url.pathname;
-		if (!stage.ready || path === lastPath) return;
+		const p = path();
+		if (!stage.ready || p === lastPath) return;
 		const first = lastPath === null;
-		lastPath = path;
-		sceneRef.api?.setControls(path === '/');
+		lastPath = p;
+		sceneRef.api?.setControls(p === '/');
 		stage.explore = false;
-		routeChanged(path, first);
+		routeChanged(p, first);
+	});
+
+	// language switch: 3D context labels get re-made, cached label widths are measured again
+	let curLang = 'ru';
+	$effect(() => {
+		const lg = lang();
+		if (stage.ready) sceneRef.api?.setLang?.(lg);
+		if (lg === curLang) return;
+		curLang = lg;
+		for (const el of townsEl?.children ?? []) el.__w = 0;
+		for (const el of pinsEl?.children ?? []) el.__w = 0;
 	});
 
 	$effect(() => {
@@ -231,8 +345,7 @@
 	});
 
 	onMount(() => {
-		const fmt = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit' });
-		const tickClock = () => (clock = fmt.format(new Date()));
+		const tickClock = () => (now = new Date());
 		tickClock();
 		const ci = setInterval(tickClock, 15000);
 
@@ -251,6 +364,7 @@
 					createCoastScene({
 						canvas,
 						properties,
+						lang: lang(),
 						reduce,
 						mobile,
 						onFrame,
@@ -317,7 +431,7 @@
 		return () => clearTimeout(t);
 	});
 
-	const current = $derived(properties.find((x) => x.slug === slugFromPath(page.url.pathname)));
+	const current = $derived(localProp(properties.find((x) => x.slug === slugFromPath(path())), lang()));
 </script>
 
 <svelte:window bind:scrollY={sy} bind:innerHeight={vh} />
@@ -349,7 +463,7 @@
 		</svg>
 		<div class="lbl">
 			<span class="brand">Sea Estate</span>
-			<span class="meta">Собираем побережье · <b>{Math.round(shown * 100)}%</b></span>
+			<span class="meta">{T.loading} · <b>{Math.round(shown * 100)}%</b></span>
 			<i class="bar"><i></i></i>
 		</div>
 	</div>
@@ -385,20 +499,21 @@
 	</aside>
 {/if}
 
-<nav class="pins" class:on={showPins} class:story={storyText} style:--inter={stage.inter} bind:this={pinsEl} aria-label="Объекты на карте">
+<nav class="pins" class:on={showPins} class:story={storyText} style:--inter={stage.inter} bind:this={pinsEl} aria-label={T.pinsNav}>
 	{#each groups as g (g.place)}
 		{#if g.items.length === 1}
-			<a class="pin" href="/objects/{g.items[0].slug}" tabindex={showPins ? 0 : -1}>
+			<a class="pin" href={L('/objects/' + g.items[0].slug)} tabindex={showPins ? 0 : -1}>
 				<span class="stem"></span>
-				<span class="label">{g.place}</span>
+				<span class="label">{placeName(g.place, lang())}</span>
 			</a>
 		{:else}
-			<div class="pin multi" class:open={openGroup === g.place} role="group" aria-label="{g.place}: {g.items.length} объекта" onpointerleave={(e) => e.pointerType === 'mouse' && (openGroup = null)}>
+			<div class="pin multi" class:open={openGroup === g.place} role="group" aria-label="{placeName(g.place, lang())}: {T.count(g.items.length)}" onpointerleave={(e) => e.pointerType === 'mouse' && (openGroup = null)}>
 				<span class="stem"></span>
-				<button class="label" tabindex={showPins ? 0 : -1} aria-expanded={openGroup === g.place} onpointerenter={(e) => e.pointerType === 'mouse' && (openGroup = g.place)} onclick={() => (openGroup = openGroup === g.place ? null : g.place)}>{g.place} <em>· {g.items.length}</em></button>
+				<button class="label" tabindex={showPins ? 0 : -1} aria-expanded={openGroup === g.place} onpointerenter={(e) => e.pointerType === 'mouse' && (openGroup = g.place)} onclick={() => (openGroup = openGroup === g.place ? null : g.place)}>{placeName(g.place, lang())} <em>· {g.items.length}</em></button>
 				<ul class="plist">
 					{#each g.items as p (p.slug)}
-						<li><a href="/objects/{p.slug}" tabindex={openGroup === g.place ? 0 : -1} onclick={() => (openGroup = null)}><span>{p.title}{#if p.demo}{" (демо)"}{/if}</span><small>{[fmtPrice(p.price), p.area && `${p.area} м²`, p.sea?.meters && `${p.sea.meters < 1000 ? `${Math.round(p.sea.meters / 10) * 10} м` : `${(p.sea.meters / 1000).toFixed(1)} км`} до моря`].filter(Boolean).join(' · ')}</small></a></li>
+						{@const lp = localProp(p, lang())}
+						<li><a href={L('/objects/' + p.slug)} tabindex={openGroup === g.place ? 0 : -1} onclick={() => (openGroup = null)}><span>{lp.title}{#if p.demo}{T.demo}{/if}</span><small>{[fmtPrice(p.price), p.area && `${p.area} ${F().m}²`, p.sea?.meters && `${F().dist(p.sea.meters)} ${T.toSea}`].filter(Boolean).join(' · ')}</small></a></li>
 					{/each}
 				</ul>
 			</div>
@@ -409,36 +524,36 @@
 <div class="ctx" class:on={stage.phase === 'object' && stage.dim < 0.3 && !stage.cine} bind:this={ctxEl} aria-hidden="true"></div>
 
 <div class="tape" class:on={stage.phase === 'object' && current && !stage.cine} bind:this={tapeEl} aria-hidden="true">
-	<b>{tapeValue}</b> до моря
+	<b>{tapeValue}</b> {T.toSea}
 </div>
 
-<p class="ticker" class:off={page.url.pathname !== '/' || stage.sheet} aria-hidden="true">
-	<span bind:this={coordsEl}>43.20° N · 27.91° E</span> · Болгария {clock}
+<p class="ticker" class:off={path() !== '/' || stage.sheet} aria-hidden="true">
+	<span bind:this={coordsEl}>43.20° N · 27.91° E</span> · {T.country} {clock}
 </p>
 
 {#if showPins && stage.webgl}
 	<div class="mapctl">
 		{#if stage.explore}
-			<span>Колесо — ближе · правая кнопка — поворот</span>
-			<button onclick={() => { stage.explore = false; sceneRef.api?.resetView(); }}>Вернуться к истории</button>
+			<span>{T.hintExplore}</span>
+			<button onclick={() => { stage.explore = false; sceneRef.api?.resetView(); }}>{T.back}</button>
 		{:else}
-			<span>Колесо — время суток · потяните карту, чтобы исследовать её самому</span>
-			<button class="mob" aria-label="Исследовать карту" onclick={() => { stage.explore = true; sceneRef.api?.explore(); }}>
+			<span>{T.hintStory}</span>
+			<button class="mob" aria-label={T.explore} onclick={() => { stage.explore = true; sceneRef.api?.explore(); }}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3" /></svg>
 			</button>
 		{/if}
 	</div>
-	<div class="compass" class:ex={stage.explore} aria-label="Ракурс">
-		<button aria-label="Наклонить выше" onclick={() => sceneRef.api?.orbit(0, -0.18)}>▲</button>
+	<div class="compass" class:ex={stage.explore} aria-label={T.view}>
+		<button aria-label={T.tiltUp} onclick={() => sceneRef.api?.orbit(0, -0.18)}>▲</button>
 		<div class="row">
-			<button aria-label="Повернуть влево" onclick={() => sceneRef.api?.orbit(-0.4, 0)}>⟲</button>
+			<button aria-label={T.left} onclick={() => sceneRef.api?.orbit(-0.4, 0)}>⟲</button>
 			<div
 				class="dial"
 				bind:this={compassEl}
 				role="slider"
 				tabindex="0"
 				aria-valuenow="0"
-				aria-label="Перетащите, чтобы вращать и наклонять"
+				aria-label={T.dial}
 				onpointerdown={(e) => {
 					e.currentTarget.setPointerCapture(e.pointerId);
 					let lx = e.clientX, ly = e.clientY;
@@ -456,26 +571,26 @@
 				}}
 				ondblclick={() => { stage.explore = false; sceneRef.api?.resetView(); }}
 			>
-				<span class="n">С</span>
+				<span class="n">{T.north}</span>
 			</div>
-			<button aria-label="Повернуть вправо" onclick={() => sceneRef.api?.orbit(0.4, 0)}>⟳</button>
+			<button aria-label={T.right} onclick={() => sceneRef.api?.orbit(0.4, 0)}>⟳</button>
 		</div>
-		<button aria-label="Наклонить ниже" onclick={() => sceneRef.api?.orbit(0, 0.18)}>▼</button>
+		<button aria-label={T.tiltDown} onclick={() => sceneRef.api?.orbit(0, 0.18)}>▼</button>
 		<div class="row zoom">
-			<button aria-label="Ближе" onclick={() => sceneRef.api?.zoom(0.7)}>+</button>
-			<button aria-label="Дальше" onclick={() => sceneRef.api?.zoom(1.4)}>−</button>
+			<button aria-label={T.zoomIn} onclick={() => sceneRef.api?.zoom(0.7)}>+</button>
+			<button aria-label={T.zoomOut} onclick={() => sceneRef.api?.zoom(1.4)}>−</button>
 		</div>
 	</div>
 {/if}
 
 {#if stage.webgl}
-	<button class="sound" class:on={soundOn} class:cine={stage.cine} class:away={sy > vh * 0.35} onclick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? 'Выключить звук моря' : 'Включить звук моря'}>
-		<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{soundOn ? 'Звук моря' : 'Включить звук'}
+	<button class="sound" class:on={soundOn} class:cine={stage.cine} class:away={sy > vh * 0.35} onclick={toggleSound} aria-pressed={soundOn} aria-label={soundOn ? T.soundOff : T.soundOnAria}>
+		<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{soundOn ? T.soundLabel : T.soundBtn}
 	</button>
 {/if}
 
 {#if showSkip}
-	<button class="skip" onclick={() => sceneRef.api?.skipIntro()}>Пропустить</button>
+	<button class="skip" onclick={() => sceneRef.api?.skipIntro()}>{T.skip}</button>
 {/if}
 
 <style>

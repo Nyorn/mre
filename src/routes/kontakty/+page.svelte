@@ -2,30 +2,70 @@
 	import Viz from '#lib/Viz.svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
 	import LeadForm from '#lib/LeadForm.svelte';
-	import { CONTACTS } from '#lib/contacts.js';
+	import { CONTACTS, phoneLabel } from '#lib/contacts.js';
+	import { lang, pick } from '#lib/i18n/index.svelte.js';
+	const DICT = {
+		ru: {
+			title: 'Связаться · Sea Estate',
+			ogTitle: 'Связаться с Sea Estate',
+			ogDesc: 'Вопрос по объекту или по покупке в Болгарии? Ответим в течение рабочего дня.',
+			desc: 'Вопрос по объекту или по покупке недвижимости в Болгарии? Оставьте контакт, ответим в течение рабочего дня.',
+			kicker: 'Связаться',
+			h1: 'Напишите, что ищете',
+			lead: 'Ответим в течение рабочего дня по телефону, в WhatsApp или Telegram.',
+			mail: 'Почта',
+			alt: 'Терраса с видом на море вечером',
+			viz: 'визуализация'
+		},
+		en: {
+			title: 'Contact · Sea Estate',
+			ogTitle: 'Contact Sea Estate',
+			ogDesc: 'A question about a property or about buying in Bulgaria? We will reply within a working day.',
+			desc: 'A question about a property or about buying property in Bulgaria? Leave your contact details and we will reply within a working day.',
+			kicker: 'Contact',
+			h1: 'Tell us what you are looking for',
+			lead: 'We will reply within a working day by phone, on WhatsApp or on Telegram.',
+			mail: 'Email',
+			alt: 'Terrace with a sea view in the evening',
+			viz: 'visualisation'
+		},
+		bg: {
+			title: 'Контакти · Sea Estate',
+			ogTitle: 'Свържете се със Sea Estate',
+			ogDesc: 'Имате въпрос за имот или за покупка в България? Ще отговорим в рамките на един работен ден.',
+			desc: 'Имате въпрос за имот или за покупка на недвижим имот в България? Оставете контакт и ще отговорим в рамките на един работен ден.',
+			kicker: 'Контакти',
+			h1: 'Пишете ни какво търсите',
+			lead: 'Ще отговорим в рамките на един работен ден по телефона, в WhatsApp или Telegram.',
+			mail: 'Имейл',
+			alt: 'Тераса с изглед към морето вечер',
+			viz: 'визуализация'
+		}
+	};
+	const T = $derived(pick(DICT));
 	$effect(() => {
 		stage.dim = 0.7;
 	});
 </script>
 
 <svelte:head>
-	<title>Связаться · Sea Estate</title>
-	<meta property="og:title" content="Связаться с Sea Estate" />
-	<meta property="og:description" content="Вопрос по объекту или по покупке в Болгарии? Ответим в течение рабочего дня." />
-	<meta name="description" content="Вопрос по объекту или по покупке недвижимости в Болгарии? Оставьте контакт, ответим в течение рабочего дня." />
+	<title>{T.title}</title>
+	<meta property="og:title" content={T.ogTitle} />
+	<meta property="og:description" content={T.ogDesc} />
+	<meta name="description" content={T.desc} />
 </svelte:head>
 
 <article class="page">
-	<p class="kicker">Связаться</p>
-	<h1>Напишите, что ищете</h1>
-	<p class="lead">Ответим в течение рабочего дня по телефону, в WhatsApp или Telegram.</p>
+	<p class="kicker">{T.kicker}</p>
+	<h1>{T.h1}</h1>
+	<p class="lead">{T.lead}</p>
 	<div class="form"><LeadForm subject="Страница контактов" /></div>
 	<ul class="contacts">
-		{#each CONTACTS.phones as c}<li><span>{c.label}</span><a href="tel:{c.tel}">{c.text}</a></li>{/each}
-		<li><span>Почта</span><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
+		{#each CONTACTS.phones as c}<li><span>{phoneLabel(c, lang())}</span><a href="tel:{c.tel}">{c.text}</a></li>{/each}
+		<li><span>{T.mail}</span><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
 	</ul>
 </article>
-<Viz name="terrace-evening" cls="side" alt="Терраса с видом на море вечером" w={1817} h={2272} caption="визуализация" />
+<Viz name="terrace-evening" cls="side" alt={T.alt} w={1817} h={2272} caption={T.viz} />
 
 <style>
 	.page {

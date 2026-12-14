@@ -9,13 +9,17 @@ const FIELDS = [
 	['purpose', 'Цель'],
 	['budget', 'Бюджет'],
 	['visit', 'Показ'],
-	['message', 'Вопрос']
+	['message', 'Вопрос'],
+	['lang', 'Язык']
 ];
+// the form sends the page language as a code; managers read Russian
+const LANG_RU = { ru: 'русский', en: 'английский', bg: 'болгарский' };
 
 export function formatLead(data = {}) {
 	const lines = ['🌊 Новая заявка · sea-estate.com'];
 	for (const [k, label] of FIELDS) {
-		const v = String(data[k] ?? '').trim();
+		let v = String(data[k] ?? '').trim();
+		if (k === 'lang') v = LANG_RU[v] ?? v;
 		if (v) lines.push(`${label}: ${v.slice(0, 1500)}`);
 	}
 	const digits = String(data.contact ?? '').replace(/[^\d+]/g, '');

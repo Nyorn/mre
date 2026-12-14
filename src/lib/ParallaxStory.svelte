@@ -2,6 +2,13 @@
 	// Scroll story in layers (Nano Banana visualisations): sky & sea far away, the terrace balustrade, the table in front.
 	// Scrolling slides along the table — each step of the purchase has its own object — while morning turns to sunset.
 	import { onMount } from 'svelte';
+	import { pick } from '#lib/i18n/index.svelte.js';
+	const DICT = {
+		ru: { hint: 'Листайте вниз', steps: 'Шаги', step: 'Шаг', viz: 'визуализация' },
+		en: { hint: 'Scroll down', steps: 'Steps', step: 'Step', viz: 'visualisation' },
+		bg: { hint: 'Превъртете надолу', steps: 'Стъпки', step: 'Стъпка', viz: 'визуализация' }
+	};
+	const T = $derived(pick(DICT));
 	let { steps, title, kicker, note = '' } = $props();
 	const N = $derived(steps.length);
 	let sec, pin;
@@ -70,7 +77,7 @@
 				<p class="k">{kicker}</p>
 				<h1>{title}</h1>
 				{#if note}<p class="note">{note}</p>{/if}
-				<p class="hint">Листайте вниз <span aria-hidden="true">↓</span></p>
+				<p class="hint">{T.hint} <span aria-hidden="true">↓</span></p>
 			</div>
 			{#each steps as [t, d], j}
 				<div class="card" class:on={active === j + 1}>
@@ -81,12 +88,12 @@
 			{/each}
 		</div>
 
-		<ol class="dots" aria-label="Шаги">
+		<ol class="dots" aria-label={T.steps}>
 			{#each steps as [t], j}
-				<li><button class:on={active === j + 1} onclick={() => go(j + 1)} aria-label="Шаг {j + 1}: {t}"></button></li>
+				<li><button class:on={active === j + 1} onclick={() => go(j + 1)} aria-label="{T.step} {j + 1}: {t}"></button></li>
 			{/each}
 		</ol>
-		<p class="cap">визуализация</p>
+		<p class="cap">{T.viz}</p>
 	</div>
 </section>
 

@@ -1,5 +1,6 @@
 <script>
 	// Знак «Берег»: реальная береговая линия Болгарии (OSM, та же, что на 3D-сцене), море заштриховано как на морской карте.
+	import { pick } from '#lib/i18n/index.svelte.js';
 	let { size = 30, title = '', tag = true } = $props();
 	const id = `lg${Math.random().toString(36).slice(2, 8)}`;
 </script>
@@ -16,7 +17,7 @@
 		</g>
 		<circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3" />
 	</svg>
-	{#if tag}<span class="t"><b>Sea Estate</b><small>Недвижимость у моря · Болгария</small></span>{/if}
+	{#if tag}<span class="t"><b>Sea Estate</b><small>{pick({ ru: 'Недвижимость у моря · Болгария', en: 'Seaside property · Bulgaria', bg: 'Имоти край морето · България' })}</small></span>{/if}
 </span>
 
 <style>

@@ -1,5 +1,50 @@
 <script>
 	// Sea and air by month (real reanalysis data, baked by tools/bake_climate.py). Swim season highlighted.
+	import { lang, pick, LOCALE } from '#lib/i18n/index.svelte.js';
+	const DICT = {
+		ru: {
+			season: 'Купальный сезон, море от',
+			aria: 'Температура моря и воздуха по месяцам',
+			sea: 'море',
+			air: 'воздух днём / ночью',
+			sun: 'солнце',
+			hours: 'ч в день',
+			rain: 'дней с дождём',
+			avg: 'Средние многолетние. Воздух',
+			seaSrc: 'море'
+		},
+		en: {
+			season: 'Swimming season, sea from',
+			aria: 'Sea and air temperature by month',
+			sea: 'sea',
+			air: 'air by day / at night',
+			sun: 'sunshine',
+			hours: 'h a day',
+			rain: 'rainy days',
+			avg: 'Long-term averages. Air',
+			seaSrc: 'sea'
+		},
+		bg: {
+			season: 'Плажен сезон, море от',
+			aria: 'Температура на морето и въздуха по месеци',
+			sea: 'море',
+			air: 'въздух денем / нощем',
+			sun: 'слънце',
+			hours: 'ч на ден',
+			rain: 'дни с дъжд',
+			avg: 'Средни многогодишни стойности. Въздух',
+			seaSrc: 'море'
+		}
+	};
+	const T = $derived(pick(DICT));
+	// source notes are baked in Russian (tools/bake_climate.py): swap the few words they use
+	const SRC = {
+		en: [[/через/g, 'via'], [/морская модель Open-Meteo/g, 'Open-Meteo marine model'], [/точка/g, 'point'], [/с\. ш\./g, 'N'], [/в\. д\./g, 'E']],
+		bg: [[/через/g, 'чрез'], [/морская модель Open-Meteo/g, 'морски модел на Open-Meteo'], [/в\. д\./g, 'и. д.']]
+	};
+	const tr = (s) => (SRC[lang()] ?? []).reduce((a, [re, to]) => a.replace(re, to), s ?? '');
+	// month labels: Russian from the data, others from Intl (first three letters of the full name)
+	const mon = (i) => (lang() === 'ru' ? climate[i].m : new Intl.DateTimeFormat(LOCALE[lang()], { month: 'long' }).format(new Date(2026, i, 15)).slice(0, 3));
 	let { climate, src = null } = $props();
 	const SWIM = 21; // °C, comfortable sea
 	let act = $state(new Date().getMonth());
@@ -16,14 +61,14 @@
 			.join(' ')
 	);
 	const season = $derived(climate.map((m, i) => (m.sea >= SWIM ? i : -1)).filter((i) => i >= 0));
-	const range = $derived(season.length ? `${climate[season[0]].m} – ${climate[season.at(-1)].m}` : null);
+	const range = $derived(season.length ? `${mon(season[0])} – ${mon(season.at(-1))}` : null);
 </script>
 
 <div class="clim">
 	<p class="sum">
-		{#if range}Купальный сезон, море от {SWIM}°: <b>{range}</b>{/if}
+		{#if range}{T.season} {SWIM}°: <b>{range}</b>{/if}
 	</p>
-	<svg viewBox="0 0 {W} {H}" role="img" aria-label="Температура моря и воздуха по месяцам">
+	<svg viewBox="0 0 {W} {H}" role="img" aria-label={T.aria}>
 		{#if season.length}
 			<rect class="swim" x={x(season[0]) - bw / 2} y={PADT - 10} width={bw * season.length} height={H - PADT - PADB + 10} />
 		{/if}
@@ -34,8 +79,8 @@
 		{#each climate as m, i}
 			<!-- air: day max as a soft bar from the night min -->
 			<rect class="air" class:act={i === act} x={x(i) - bw * 0.16} width={bw * 0.32} y={y(m.air)} height={Math.max(2, y(m.night) - y(m.air))} rx="3" />
-			<text class="ml" class:act={i === act} x={x(i)} y={H - 8} text-anchor="middle">{m.m}</text>
-			<rect class="hit" x={x(i) - bw / 2} y="0" width={bw} height={H} role="button" tabindex="0" aria-label={m.m} onpointerenter={() => (act = i)} onfocus={() => (act = i)} onclick={() => (act = i)} onkeydown={() => {}} />
+			<text class="ml" class:act={i === act} x={x(i)} y={H - 8} text-anchor="middle">{mon(i)}</text>
+			<rect class="hit" x={x(i) - bw / 2} y="0" width={bw} height={H} role="button" tabindex="0" aria-label={mon(i)} onpointerenter={() => (act = i)} onfocus={() => (act = i)} onclick={() => (act = i)} onkeydown={() => {}} />
 		{/each}
 		<path class="sea" d={seaPath} />
 		{#each climate as m, i}
@@ -43,12 +88,12 @@
 		{/each}
 	</svg>
 	<dl>
-		<div><dt>{c.m} · море</dt><dd class="s">{c.sea != null ? `${Math.round(c.sea)}°` : '—'}</dd></div>
-		<div><dt>воздух днём / ночью</dt><dd>{Math.round(c.air)}° / {Math.round(c.night)}°</dd></div>
-		<div><dt>солнце</dt><dd>{Math.round(c.sun)} ч в день</dd></div>
-		<div><dt>дней с дождём</dt><dd>{c.rain}</dd></div>
+		<div><dt>{mon(act)} · {T.sea}</dt><dd class="s">{c.sea != null ? `${Math.round(c.sea)}°` : '—'}</dd></div>
+		<div><dt>{T.air}</dt><dd>{Math.round(c.air)}° / {Math.round(c.night)}°</dd></div>
+		<div><dt>{T.sun}</dt><dd>{Math.round(c.sun)} {T.hours}</dd></div>
+		<div><dt>{T.rain}</dt><dd>{c.rain}</dd></div>
 	</dl>
-	{#if src}<p class="src">Средние многолетние: воздух — {src.air}; море — {src.sea}.</p>{/if}
+	{#if src}<p class="src">{T.avg}: {tr(src.air)}; {T.seaSrc}: {tr(src.sea)}.</p>{/if}
 </div>
 
 <style>

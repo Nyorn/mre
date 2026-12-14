@@ -71,7 +71,7 @@
 		{@html a.html}
 		<div class="cta">
 			<p class="cta-k">Sea Estate</p>
-			<p class="cta-t">Подберём квартиру у моря и посчитаем все расходы под ваш бюджет — до первого просмотра.</p>
+			<p class="cta-t">Подберём квартиру у моря и ещё до первого просмотра посчитаем все расходы под ваш бюджет.</p>
 			<div class="cta-b">
 				<a class="btn" href="/kontakty">Задать вопрос <span aria-hidden="true">→</span></a>
 				<a class="ln" href="/">Смотреть объекты на карте</a>

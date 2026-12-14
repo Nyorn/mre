@@ -1,36 +1,344 @@
 <script>
 	import { onMount } from 'svelte';
 	import { stage, sceneRef } from '#lib/stage/state.svelte.js';
-	import { formatDistance } from '#lib/geo/math.js';
 	import LeadForm from '#lib/LeadForm.svelte';
 	import Messengers from '#lib/Messengers.svelte';
 	import FloorPlan from '#lib/FloorPlan.svelte';
 	import BuyCosts from '#lib/BuyCosts.svelte';
 	import Climate from '#lib/Climate.svelte';
 	import { track, trackOnce } from '#lib/track.js';
+	import { lang, L, pick, F, LOCALE } from '#lib/i18n/index.svelte.js';
+	import { localProp } from '#lib/i18n/props.js';
+	import { placeName } from '#lib/i18n/places.js';
+
+	const DICT = {
+		ru: {
+			onRequest: 'по запросу',
+			toSea: 'до моря',
+			metaSea: (d) => `До моря ${d}.`,
+			ogAlt: (t) => `${t}: 3D-макет комплекса у моря и фото квартиры`,
+			back: '← Всё побережье',
+			demo: 'Демо-объект, данные условные',
+			fSea: 'До моря',
+			beachSub: (min, direct) => `пляж: ${min} мин пешком ${direct ? 'через комплекс' : 'по улицам'}`,
+			fPrice: 'Цена',
+			perM2: (v) => `${v} за м²`,
+			fArea: 'Площадь',
+			fRooms: 'Комнат',
+			bed: { one: 'спальня', few: 'спальни', many: 'спален', other: 'спальни' },
+			fFloor: 'Этаж',
+			fBuilt: 'Дом сдан',
+			fFee: 'Такса поддержки',
+			perYear: (v) => `${v} в год`,
+			fAirport: 'До аэропорта',
+			wa: (t, pl, pr) => `Здравствуйте! Интересует «${t}» (${pl}${pr ? `, ${pr}` : ''}). Можно договориться о показе?`,
+			compass: ['С', 'СВ', 'В', 'ЮВ', 'Ю'],
+			dirw: ['север', 'северо-восток', 'восток', 'юго-восток', 'юг'],
+			sunriseAria: 'Рассвет с террасы',
+			sunriseH: 'Рассвет из моря',
+			azimuth: 'азимут',
+			month: 'Месяц',
+			rising: 'Солнце встаёт…',
+			watchSunrise: '▶ Смотреть рассвет на макете',
+			walk: 'Пройти до моря',
+			toComplex: '← К комплексу',
+			terraceBtn: (n) => `Вид с террасы · ${n} этаж`,
+			sunDay: 'Солнце днём',
+			byHour: 'тени по часам',
+			altitude: (d) => `высота ${d}°`,
+			belowH: 'солнце за горизонтом',
+			timeOfDay: 'Время суток',
+			noteConcept: 'Визуализация: настоящий кадр с террасы в центре, остальное достроено нейросетью. Так будет выглядеть панорама 360°, снятая с этой террасы. Потяните, чтобы осмотреться.',
+			noteDemo: (n) => `Вид с ${n} этажа: в центре визуализация вида с террасы (демо), по краям модель по рельефу и застройке OpenStreetMap. У реального объекта здесь будет настоящее фото.`,
+			notePhoto: (n, note) => `Вид с ${n} этажа: в центре настоящее фото с террасы (${note}), по краям модель по рельефу и застройке OpenStreetMap.`,
+			noteModel: (n, sea) => `Вид с ${n} этажа${sea ? ' в сторону моря' : ''}: модель по рельефу и застройке OpenStreetMap, а не фото.`,
+			noteVideo: 'Настоящий вид можно посмотреть в видео ниже.',
+			walkOf: (a, b) => `${a} м из ${b} · пешком до моря`,
+			viewCap: 'Вид с террасы · реальная съёмка',
+			more: 'Подробнее',
+			factsAria: 'Главное',
+			factsFine: 'Расстояния по прямой, до береговой линии по OpenStreetMap.',
+			about: 'Об объекте',
+			layout: 'Планировка',
+			photosAria: 'Фотографии',
+			photos: 'Фото',
+			vizNote: 'Визуализации, созданные нейросетью для демонстрации подачи. Это не фото реального объекта.',
+			openPhoto: (k) => `Открыть фото ${k}`,
+			photoAlt: (t, k) => `${t}, фото ${k}`,
+			tour: 'Видеообход',
+			watchTour: '▶ Смотреть обход квартиры',
+			complex: 'Комплекс',
+			openComplex: (k) => `Открыть фото комплекса ${k}`,
+			complexAlt: (pl, k) => `${pl}, территория комплекса, фото ${k}`,
+			nearby: 'Рядом пешком',
+			mapAlt: (t) => `3D-макет: ${t} на карте, путь до моря`,
+			mapCap: 'Макет по рельефу и OpenStreetMap: комплекс подсвечен, светлая линия показывает пешую дорогу до моря.',
+			beach: 'Пляж',
+			beachDirect: (min, straight, smin) => `≈ ${min} мин через территорию комплекса · ${straight} м по прямой; в обход по улицам ${smin} мин`,
+			beachStreets: (min, walk, straight) => `${min} мин · ${walk} м по улицам, ${straight} м по прямой`,
+			nearFine: 'Пешие маршруты по OpenStreetMap. Рестораны и магазины внутри комплекса на карте не отмечены.',
+			nearFineDirect: 'Прохода к пляжу через комплекс на карте тоже нет, поэтому время до пляжа посчитано по прямой.',
+			highlights: 'Чем хорош',
+			costs: 'Сколько стоит покупка',
+			climate: 'Море по месяцам',
+			buying: 'Покупка',
+			check1: 'Запросим нотариальный акт собственника и справку об обременениях, прежде чем вы что-то заплатите',
+			checkFee: (v) => `Проверим, что по таксе поддержки (${v} в год) нет долгов перед комплексом`,
+			check2: 'Оформим ЛНЧ и банковский счёт, если покупаете из-за рубежа',
+			check3: 'Подписать у нотариуса можно лично или по доверенности: во втором случае приезжать не нужно',
+			howTo: 'Как купить недвижимость в Болгарии →',
+			leadH: 'Показ или видеозвонок',
+			leadP: 'Покажем квартиру вживую или по видео и ответим на вопросы по документам. Обычно отвечаем в течение рабочего дня.',
+			pdf: 'Карточка объекта в PDF · 3 страницы, удобно переслать →',
+			sunUp: 'солнце встаёт над морем',
+			floorN: (n) => `${n} этаж`,
+			terraceView: 'вид с террасы',
+			facing: (d) => `на ${d}`,
+			seaward: 'на море',
+			doorToSea: (w) => `от двери до моря · ${w} м пешком`,
+			walkM: (a) => `${a} м · пешком до моря`,
+			lbAria: (a, b) => `Фото ${a} из ${b}`,
+			close: 'Закрыть',
+			prev: 'Предыдущее',
+			next: 'Следующее',
+			viz: 'визуализация',
+			book: 'Записаться',
+			bookOpt: ' на показ'
+		},
+		en: {
+			onRequest: 'on request',
+			toSea: 'from the sea',
+			metaSea: (d) => `${d} to the sea.`,
+			ogAlt: (t) => `${t}: 3D model of the complex by the sea and photos of the apartment`,
+			back: '← The whole coast',
+			demo: 'Demo property, sample data',
+			fSea: 'To the sea',
+			beachSub: (min, direct) => `beach: ${min} min on foot ${direct ? 'through the complex' : 'by the streets'}`,
+			fPrice: 'Price',
+			perM2: (v) => `${v} per m²`,
+			fArea: 'Area',
+			fRooms: 'Rooms',
+			bed: { one: 'bedroom', other: 'bedrooms' },
+			fFloor: 'Floor',
+			fBuilt: 'Built',
+			fFee: 'Maintenance fee',
+			perYear: (v) => `${v} a year`,
+			fAirport: 'To the airport',
+			wa: (t, pl, pr) => `Hello! I'm interested in "${t}" (${pl}${pr ? `, ${pr}` : ''}). Could we arrange a viewing?`,
+			compass: ['N', 'NE', 'E', 'SE', 'S'],
+			dirw: ['north', 'north-east', 'east', 'south-east', 'south'],
+			sunriseAria: 'Sunrise from the terrace',
+			sunriseH: 'Sunrise over the sea',
+			azimuth: 'azimuth',
+			month: 'Month',
+			rising: 'The sun is rising…',
+			watchSunrise: '▶ Watch the sunrise on the model',
+			walk: 'Walk to the sea',
+			toComplex: '← Back to the complex',
+			terraceBtn: (n) => `Terrace view · floor ${n}`,
+			sunDay: 'Sun during the day',
+			byHour: 'shadows by the hour',
+			altitude: (d) => `altitude ${d}°`,
+			belowH: 'sun below the horizon',
+			timeOfDay: 'Time of day',
+			noteConcept: 'Visualisation: the real shot from the terrace is in the centre, the rest was filled in by AI. This is how a 360° panorama taken from this terrace will look. Drag to look around.',
+			noteDemo: (n) => `View from floor ${n}: the centre is a visualisation of the terrace view (demo), the edges are a model built from the terrain and OpenStreetMap buildings. For a real property this will be an actual photo.`,
+			notePhoto: (n, note) => `View from floor ${n}: the centre is a real photo from the terrace (${note}), the edges are a model built from the terrain and OpenStreetMap buildings.`,
+			noteModel: (n, sea) => `View from floor ${n}${sea ? ' towards the sea' : ''}: a model built from the terrain and OpenStreetMap buildings, not a photo.`,
+			noteVideo: 'You can see the real view in the video below.',
+			walkOf: (a, b) => `${a} m of ${b} · walking to the sea`,
+			viewCap: 'Terrace view · real footage',
+			more: 'Details',
+			factsAria: 'Key facts',
+			factsFine: 'Straight-line distances, to the OpenStreetMap coastline.',
+			about: 'About the property',
+			layout: 'Layout',
+			photosAria: 'Photos',
+			photos: 'Photos',
+			vizNote: 'AI-generated visualisations made to show how a listing is presented. These are not photos of a real property.',
+			openPhoto: (k) => `Open photo ${k}`,
+			photoAlt: (t, k) => `${t}, photo ${k}`,
+			tour: 'Video walkthrough',
+			watchTour: '▶ Watch the walkthrough',
+			complex: 'The complex',
+			openComplex: (k) => `Open complex photo ${k}`,
+			complexAlt: (pl, k) => `${pl}, complex grounds, photo ${k}`,
+			nearby: 'Within walking distance',
+			mapAlt: (t) => `3D model: ${t} on the map, walking route to the sea`,
+			mapCap: 'Model based on the terrain and OpenStreetMap: the complex is highlighted, the light line shows the walking route to the sea.',
+			beach: 'Beach',
+			beachDirect: (min, straight, smin) => `≈ ${min} min through the complex grounds · ${straight} m in a straight line; ${smin} min round by the streets`,
+			beachStreets: (min, walk, straight) => `${min} min · ${walk} m by the streets, ${straight} m in a straight line`,
+			nearFine: 'Walking routes from OpenStreetMap. Restaurants and shops inside the complex are not marked on the map.',
+			nearFineDirect: "The path to the beach through the complex isn't on the map either, so the time to the beach is worked out in a straight line.",
+			highlights: 'Highlights',
+			costs: 'What buying costs',
+			climate: 'The sea month by month',
+			buying: 'Buying',
+			check1: "Before you pay anything, we request the owner's notary deed and a certificate of encumbrances",
+			checkFee: (v) => `We check that there are no debts to the complex on the annual maintenance fee (${v} a year)`,
+			check2: 'We arrange your LNCh (personal number for foreigners) and a bank account if you are buying from abroad',
+			check3: "You can sign at the notary's in person or through a power of attorney; with a power of attorney you don't need to travel",
+			howTo: 'How to buy property in Bulgaria →',
+			leadH: 'A viewing or a video call',
+			leadP: "We'll show you the apartment in person or by video and answer your questions about the documents. We usually reply within one working day.",
+			pdf: 'Property card as a PDF (in Russian) · 3 pages, easy to forward →',
+			sunUp: 'the sun rises over the sea',
+			floorN: (n) => `Floor ${n}`,
+			terraceView: 'terrace view',
+			facing: (d) => `facing ${d}`,
+			seaward: 'towards the sea',
+			doorToSea: (w) => `from the door to the sea · ${w} m on foot`,
+			walkM: (a) => `${a} m · walking to the sea`,
+			lbAria: (a, b) => `Photo ${a} of ${b}`,
+			close: 'Close',
+			prev: 'Previous',
+			next: 'Next',
+			viz: 'visualisation',
+			book: 'Book',
+			bookOpt: ' a viewing'
+		},
+		bg: {
+			onRequest: 'при запитване',
+			toSea: 'от морето',
+			metaSea: (d) => `До морето ${d}.`,
+			ogAlt: (t) => `${t}: 3D макет на комплекса до морето и снимки на апартамента`,
+			back: '← Цялото крайбрежие',
+			demo: 'Демо обект, условни данни',
+			fSea: 'До морето',
+			beachSub: (min, direct) => `плаж: ${min} мин пеша ${direct ? 'през комплекса' : 'по улиците'}`,
+			fPrice: 'Цена',
+			perM2: (v) => `${v} на м²`,
+			fArea: 'Площ',
+			fRooms: 'Стаи',
+			bed: { one: 'спалня', other: 'спални' },
+			fFloor: 'Етаж',
+			fBuilt: 'Година на строеж',
+			fFee: 'Такса поддръжка',
+			perYear: (v) => `${v} на година`,
+			fAirport: 'До летището',
+			wa: (t, pl, pr) => `Здравейте! Интересувам се от „${t}“ (${pl}${pr ? `, ${pr}` : ''}). Може ли да уговорим оглед?`,
+			compass: ['С', 'СИ', 'И', 'ЮИ', 'Ю'],
+			dirw: ['север', 'североизток', 'изток', 'югоизток', 'юг'],
+			sunriseAria: 'Изгрев от терасата',
+			sunriseH: 'Изгрев над морето',
+			azimuth: 'азимут',
+			month: 'Месец',
+			rising: 'Слънцето изгрява…',
+			watchSunrise: '▶ Вижте изгрева на макета',
+			walk: 'Разходка до морето',
+			toComplex: '← Към комплекса',
+			terraceBtn: (n) => `Гледка от терасата · ${n} етаж`,
+			sunDay: 'Слънцето през деня',
+			byHour: 'сенките по часове',
+			altitude: (d) => `височина ${d}°`,
+			belowH: 'слънцето е под хоризонта',
+			timeOfDay: 'Час от деня',
+			noteConcept: 'Визуализация: истинският кадър от терасата е в центъра, останалото е дорисувано от невронна мрежа. Така ще изглежда панорама 360°, заснета от тази тераса. Плъзнете, за да се огледате.',
+			noteDemo: (n) => `Гледка от ${n} етаж: в центъра е визуализация на гледката от терасата (демо), по краищата е модел по релефа и сградите от OpenStreetMap. При реален имот тук ще има истинска снимка.`,
+			notePhoto: (n, note) => `Гледка от ${n} етаж: в центъра е истинска снимка от терасата (${note}), по краищата е модел по релефа и сградите от OpenStreetMap.`,
+			noteModel: (n, sea) => `Гледка от ${n} етаж${sea ? ' към морето' : ''}: модел по релефа и сградите от OpenStreetMap, а не снимка.`,
+			noteVideo: 'Истинската гледка можете да видите във видеото по-долу.',
+			walkOf: (a, b) => `${a} м от ${b} · пеша до морето`,
+			viewCap: 'Гледка от терасата · реален запис',
+			more: 'Подробности',
+			factsAria: 'Основното',
+			factsFine: 'Разстояния по права линия, до бреговата линия по OpenStreetMap.',
+			about: 'За имота',
+			layout: 'Разпределение',
+			photosAria: 'Снимки',
+			photos: 'Снимки',
+			vizNote: 'Визуализации, създадени от невронна мрежа, за да покажат как изглежда представянето. Това не са снимки на реален имот.',
+			openPhoto: (k) => `Отворете снимка ${k}`,
+			photoAlt: (t, k) => `${t}, снимка ${k}`,
+			tour: 'Видеообиколка',
+			watchTour: '▶ Гледайте обиколката',
+			complex: 'Комплексът',
+			openComplex: (k) => `Отворете снимка ${k} на комплекса`,
+			complexAlt: (pl, k) => `${pl}, територията на комплекса, снимка ${k}`,
+			nearby: 'Наблизо пеша',
+			mapAlt: (t) => `3D макет: ${t} на картата, пътят до морето`,
+			mapCap: 'Макет по релефа и OpenStreetMap: комплексът е маркиран, светлата линия показва пешеходния път до морето.',
+			beach: 'Плаж',
+			beachDirect: (min, straight, smin) => `≈ ${min} мин през територията на комплекса · ${straight} м по права линия; по улиците ${smin} мин`,
+			beachStreets: (min, walk, straight) => `${min} мин · ${walk} м по улиците, ${straight} м по права линия`,
+			nearFine: 'Пешеходните маршрути са по OpenStreetMap. Ресторантите и магазините в комплекса не са отбелязани на картата.',
+			nearFineDirect: 'Пътят до плажа през комплекса също липсва на картата, затова времето до плажа е изчислено по права линия.',
+			highlights: 'Предимства',
+			costs: 'Колко струва покупката',
+			climate: 'Морето по месеци',
+			buying: 'Покупката',
+			check1: 'Преди да платите каквото и да е, ще изискаме нотариалния акт на собственика и удостоверение за тежести',
+			checkFee: (v) => `Ще проверим, че няма задължения към комплекса по таксата поддръжка (${v} на година)`,
+			check2: 'Ще оформим ЛНЧ и банкова сметка, ако купувате от чужбина',
+			check3: 'При нотариуса можете да подпишете лично или с пълномощно; с пълномощно не е нужно да пътувате',
+			howTo: 'Как да купите имот в България →',
+			leadH: 'Оглед или видеоразговор',
+			leadP: 'Ще ви покажем апартамента на място или по видео и ще отговорим на въпросите ви за документите. Обикновено отговаряме в рамките на работния ден.',
+			pdf: 'Карта на имота в PDF (на руски) · 3 страници, лесно се препраща →',
+			sunUp: 'слънцето изгрява над морето',
+			floorN: (n) => `${n} етаж`,
+			terraceView: 'гледка от терасата',
+			facing: (d) => `към ${d}`,
+			seaward: 'към морето',
+			doorToSea: (w) => `от вратата до морето · ${w} м пеша`,
+			walkM: (a) => `${a} м · пеша до морето`,
+			lbAria: (a, b) => `Снимка ${a} от ${b}`,
+			close: 'Затвори',
+			prev: 'Предишна',
+			next: 'Следваща',
+			viz: 'визуализация',
+			book: 'Запишете се',
+			bookOpt: ' за оглед'
+		}
+	};
 
 	let { data } = $props();
 	const p = $derived(data.property);
+	// property text in the current language (p stays the raw Russian record: slug, numbers, LeadForm subject)
+	const lp = $derived(localProp(p, lang()));
+	const T = $derived(pick(DICT));
 	const arrived = $derived(stage.phase === 'object' || !stage.webgl);
-	const eur = (n) => `${n.toLocaleString('ru-RU')} €`;
-	const price = $derived(p.price ? eur(p.price) : 'по запросу');
+	const eur = (n) => F().eur(n);
+	// same rounding as geo/math.js formatDistance, in the current language
+	const dist = (m) => {
+		const f = F();
+		if (m < 1000) return `${Math.max(10, Math.round(m / 10) * 10)} ${f.m}`;
+		const d = m < 10000 ? 1 : 0;
+		return `${f.num(m / 1000, { minimumFractionDigits: d, maximumFractionDigits: d })} ${f.km}`;
+	};
+	const km1 = (m) => `${F().num(m / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${F().km}`;
+	const walkDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} ${F().m}` : km1(m));
+	const bedrooms = (n) => `${n} ${T.bed[new Intl.PluralRules(LOCALE[lang()]).select(n)] ?? T.bed.other}`;
+	// floor is typed in Russian in the data ('3 из 7', '2 этаж'): use the translation if there is one, else swap the words
+	const floorTxt = $derived(
+		lp.floor !== p.floor || !p.floor || lang() === 'ru'
+			? lp.floor
+			: lang() === 'en'
+				? p.floor.replace(/^(\d+) из (\d+)$/, '$1 of $2').replace(/^(\d+) этаж$/, 'floor $1')
+				: p.floor.replace(' из ', ' от ').replace('этаж', 'етаж')
+	);
+	const monthLong = (i) => new Intl.DateTimeFormat(LOCALE[lang()], { month: 'long' }).format(new Date(2026, i, 15));
+	// short month labels: Russian from the baked data, others: first three letters of the full name
+	const monthShort = (i) => (lang() === 'ru' ? sun[i].m : monthLong(i).slice(0, 3));
+	const price = $derived(p.price ? eur(p.price) : T.onRequest);
 	const facts = $derived(
 		[
-			['До моря', formatDistance(p.sea.meters), p.ctx?.beach ? `пляж: ${p.ctx.beach.min} мин пешком ${p.ctx.beach.direct ? 'через комплекс' : 'по улицам'}` : null],
-			['Цена', price, p.price && p.area ? `${eur(Math.round(p.price / p.area))} за м²` : null],
-			['Площадь', p.area ? `${p.area} м²` : null],
-			['Комнат', p.rooms ? `${p.rooms} · ${p.rooms - 1} ${p.rooms - 1 === 1 ? 'спальня' : 'спальни'}` : null],
-			['Этаж', p.floor],
-			['Дом сдан', p.year ? `${p.year}` : null],
-			['Поддержка', p.fee ? `${eur(p.fee)} в год` : null],
-			['До аэропорта', `${formatDistance(p.airport.meters)}, ${p.airport.name}`]
+			[T.fSea, dist(p.sea.meters), p.ctx?.beach ? T.beachSub(p.ctx.beach.min, p.ctx.beach.direct) : null],
+			[T.fPrice, price, p.price && p.area ? T.perM2(eur(Math.round(p.price / p.area))) : null],
+			[T.fArea, p.area ? `${p.area} ${F().m}²` : null],
+			[T.fRooms, p.rooms ? `${p.rooms} · ${bedrooms(p.rooms - 1)}` : null],
+			[T.fFloor, floorTxt],
+			[T.fBuilt, p.year ? `${p.year}` : null],
+			[T.fFee, p.fee ? T.perYear(eur(p.fee)) : null],
+			[T.fAirport, `${dist(p.airport.meters)}, ${lp.airport.name}`]
 		].filter((f) => f[1])
 	);
 	const photos = $derived(p.media?.photos ?? []);
 	// apartment shots vs complex common areas (pool, garden): one lightbox, two blocks on the page
 	const flat = $derived(photos.map((ph, i) => ({ ph, i })).filter((x) => x.ph.group !== 'complex'));
 	const common = $derived(photos.map((ph, i) => ({ ph, i })).filter((x) => x.ph.group === 'complex'));
-	const waText = $derived(`Здравствуйте! Интересует «${p.title}» (${p.place}${p.price ? `, ${eur(p.price)}` : ''}). Можно договориться о показе?`);
+	const waText = $derived(T.wa(lp.title, lp.place, p.price ? eur(p.price) : ''));
 	// transfer costs over the price: local tax 2–2.5 % + notary ~1 % + registry 0.1 % (verify with the notary)
 	let open = $state(-1);
 	$effect(() => {
@@ -57,14 +365,13 @@
 	const cine = $derived(kino && (playing || walkT >= 0));
 	// terrace: a held shot, not a timed one — the page steps back but the way out stays
 	const terr = $derived(kino && viewOn);
-	const DIRW = { С: 'север', СВ: 'северо-восток', В: 'восток', ЮВ: 'юго-восток', Ю: 'юг' };
 	$effect(() => {
 		stage.cine = cine || terr;
 		return () => (stage.cine = false);
 	});
-	const MONTH = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
 	let playing = $state(false);
-	const compass = (az) => ['С', 'СВ', 'В', 'ЮВ', 'Ю'][Math.round(az / 45)] ?? '';
+	const compass = (az) => T.compass[Math.round(az / 45)] ?? '';
+	const dirWord = (az) => T.dirw[Math.round(az / 45)];
 	// sun over the day: NOAA solar position for this spot, mid-month, Bulgarian local time (EET/EEST)
 	let hour = $state(null);
 	function sunAt(m, h) {
@@ -145,18 +452,19 @@
 		JSON.stringify({
 			'@context': 'https://schema.org',
 			'@type': 'RealEstateListing',
-			name: p.title,
+			name: lp.title,
 			image: photos.slice(0, 6).map((ph) => `https://sea-estate.com${ph.src}`),
 			...(p.price ? { offers: { '@type': 'Offer', price: p.price, priceCurrency: 'EUR' } } : {}),
-			description: p.description,
-			url: `https://sea-estate.com/objects/${p.slug}`,
+			description: lp.description,
+			inLanguage: LOCALE[lang()],
+			url: `https://sea-estate.com${L(`/objects/${p.slug}`)}`,
 			about: {
 				'@type': 'Accommodation',
-				name: p.title,
+				name: lp.title,
 				geo: { '@type': 'GeoCoordinates', latitude: p.lat, longitude: p.lon },
 				...(p.area ? { floorSize: { '@type': 'QuantitativeValue', value: p.area, unitCode: 'MTK' } } : {}),
 				...(p.rooms ? { numberOfRooms: p.rooms } : {}),
-				address: { '@type': 'PostalAddress', addressLocality: p.place, addressCountry: 'BG' }
+				address: { '@type': 'PostalAddress', addressLocality: lp.place, addressCountry: 'BG' }
 			}
 		})
 	);
@@ -176,50 +484,50 @@
 <svelte:window bind:scrollY={y} bind:innerHeight={vh} onkeydown={onKey} />
 
 <svelte:head>
-	<title>{p.title}, {formatDistance(p.sea.meters)} до моря · Sea Estate</title>
-	<meta name="description" content="{p.title}, {p.place}. {p.area ? `${p.area} м², ` : ''}{price}. {p.line} До моря {formatDistance(p.sea.meters)}." />
+	<title>{lp.title}, {dist(p.sea.meters)} {T.toSea} · Sea Estate</title>
+	<meta name="description" content="{lp.title}, {lp.place}. {p.area ? `${p.area} ${F().m}², ` : ''}{price}. {lp.line} {T.metaSea(dist(p.sea.meters))}" />
 	{#if p.noindex}<meta name="robots" content="noindex, nofollow" />{/if}
 	<meta property="og:type" content="article" />
-	<meta property="og:title" content="{p.title}, {price}, {formatDistance(p.sea.meters)} до моря" />
-	<meta property="og:description" content="{p.place}. {p.line}" />
+	<meta property="og:title" content="{lp.title}, {price}, {dist(p.sea.meters)} {T.toSea}" />
+	<meta property="og:description" content="{lp.place}. {lp.line}" />
 	<meta property="og:image" content="https://sea-estate.com/og/{p.slug}.jpg" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
-	<meta property="og:image:alt" content="{p.title}: 3D-макет комплекса у моря и фото квартиры" />
+	<meta property="og:image:alt" content={T.ogAlt(lp.title)} />
 	<meta name="twitter:image" content="https://sea-estate.com/og/{p.slug}.jpg" />
 	{@html `<script type="application/ld+json">${jsonLd}</script>`}
 </svelte:head>
 
 <article class:cine class:terr>
 	<section class="first" class:on={arrived} class:walking={walkT >= 0} class:viewing={viewOn}>
-		<a class="link-quiet back" href="/">← Всё побережье</a>
+		<a class="link-quiet back" href={L('/')}>{T.back}</a>
 		<div class="head" data-avoid>
-			{#if p.demo}<span class="demo-tag">Демо-объект, данные условные</span>{/if}
-			<p class="place">{p.place}</p>
-			<h1>{p.title}</h1>
-			<p class="line">{p.line}</p>
-			{#if p.price}<p class="price">{price}{#if p.area}<span> · {p.area} м²</span>{/if}</p>{/if}
+			{#if p.demo}<span class="demo-tag">{T.demo}</span>{/if}
+			<p class="place">{lp.place}</p>
+			<h1>{lp.title}</h1>
+			<p class="line">{lp.line}</p>
+			{#if p.price}<p class="price">{price}{#if p.area}<span> · {p.area} {F().m}²</span>{/if}</p>{/if}
 		</div>
 		{#if sun.length}
-			<div class="sunrise" aria-label="Рассвет с террасы" data-avoid>
-				<p class="sr-h">Рассвет из моря · <b>{sun[month].time}</b> <span>{sun[month].m}, азимут {Math.round(sun[month].az)}° {compass(sun[month].az)}</span></p>
-				<div class="months" role="radiogroup" aria-label="Месяц">
+			<div class="sunrise" aria-label={T.sunriseAria} data-avoid>
+				<p class="sr-h">{T.sunriseH} · <b>{sun[month].time}</b> <span>{monthShort(month)}, {T.azimuth} {Math.round(sun[month].az)}° {compass(sun[month].az)}</span></p>
+				<div class="months" role="radiogroup" aria-label={T.month}>
 					{#each sun as s, i}
 						<button role="radio" aria-checked={i === month} class:act={i === month} onclick={() => (month = i)} style:--h="{Math.max(0, (8 * 60 - (+s.time.slice(0, 2) * 60 + +s.time.slice(3))) / 160)}">
-							<i></i><span>{s.m}</span>
+							<i></i><span>{monthShort(i)}</span>
 						</button>
 					{/each}
 				</div>
 				<div class="acts">
-					<button class="play-sun" onclick={playSunrise} disabled={playing || walkT >= 0}>{playing ? 'Солнце встаёт…' : '▶ Смотреть рассвет на макете'}</button>
+					<button class="play-sun" onclick={playSunrise} disabled={playing || walkT >= 0}>{playing ? T.rising : T.watchSunrise}</button>
 					{#if p.ctx?.beach}
-						<button class="play-sun" onclick={walkToSea} disabled={walkT >= 0 || playing || viewOn}>Пройти до моря · {p.ctx.beach.min} мин</button>
+						<button class="play-sun" onclick={walkToSea} disabled={walkT >= 0 || playing || viewOn}>{T.walk} · {p.ctx.beach.min} {F().min}</button>
 					{/if}
-					<button class="play-sun tbtn" onclick={() => terrace(!viewOn)} disabled={walkT >= 0 || playing || viewBusy}>{viewOn ? '← К комплексу' : `Вид с террасы · ${floorN} этаж`}</button>
+					<button class="play-sun tbtn" onclick={() => terrace(!viewOn)} disabled={walkT >= 0 || playing || viewBusy}>{viewOn ? T.toComplex : T.terraceBtn(floorN)}</button>
 				</div>
 				<label class="day">
-					<span>Солнце днём · <b>{hour === null ? 'тени по часам' : hhmm(hour)}</b>{#if sunNow}<i> · {sunNow.el > 0 ? `высота ${Math.round(sunNow.el)}°` : 'солнце за горизонтом'}</i>{/if}</span>
-					<input type="range" min="5" max="21" step="0.25" value={hour ?? 7} oninput={(e) => (hour = +e.currentTarget.value)} aria-label="Время суток" />
+					<span>{T.sunDay} · <b>{hour === null ? T.byHour : hhmm(hour)}</b>{#if sunNow}<i> · {sunNow.el > 0 ? T.altitude(Math.round(sunNow.el)) : T.belowH}</i>{/if}</span>
+					<input type="range" min="5" max="21" step="0.25" value={hour ?? 7} oninput={(e) => (hour = +e.currentTarget.value)} aria-label={T.timeOfDay} />
 				</label>
 			</div>
 		{/if}
@@ -227,21 +535,21 @@
 			<p class="viewnote">
 				{#if photoOn}
 					{#if concept}
-						Визуализация: настоящий кадр с террасы в центре, остальное достроено нейросетью. Так будет выглядеть панорама 360°, снятая с этой террасы. Потяните, чтобы осмотреться.
+						{T.noteConcept}
 					{:else if p.demo}
-						Вид с {floorN} этажа: в центре — визуализация вида с террасы (демо), по краям — модель по рельефу и застройке OpenStreetMap. У реального объекта здесь будет настоящее фото.
+						{T.noteDemo(floorN)}
 					{:else}
-						Вид с {floorN} этажа: в центре — настоящее фото с террасы ({p.pano.note}), по краям — модель по рельефу и застройке OpenStreetMap.
+						{T.notePhoto(floorN, lp.pano.note)}
 					{/if}
 				{:else}
-					Вид с {floorN} этажа{p.viewAz != null ? '' : ' в сторону моря'}: модель по рельефу и застройке OpenStreetMap, а не фото.{#if !p.pano} Настоящий вид можно посмотреть в видео ниже.{/if}
+					{T.noteModel(floorN, p.viewAz == null)}{#if !p.pano}{' '}{T.noteVideo}{/if}
 				{/if}
 			</p>
 		{/if}
 		{#if walkT >= 0 && p.ctx?.beach}
 			<div class="walkhud" aria-live="polite">
 				<b>{Math.floor((walkT * p.ctx.beach.min * 60) / 60)}:{String(Math.floor((walkT * p.ctx.beach.min * 60) % 60)).padStart(2, '0')}</b>
-				<span>{Math.round(walkT * p.ctx.beach.walk)} м из {p.ctx.beach.walk} · пешком до моря</span>
+				<span>{T.walkOf(Math.round(walkT * p.ctx.beach.walk), p.ctx.beach.walk)}</span>
 				<i style:scale="{walkT} 1"></i>
 			</div>
 		{/if}
@@ -252,47 +560,47 @@
 				{:else}
 					<img class="vposter" src={p.media.view.poster} alt="" loading="lazy" />
 				{/if}
-				<figcaption>Вид с террасы · реальная съёмка</figcaption>
+				<figcaption>{T.viewCap}</figcaption>
 			</figure>
 		{/if}
-		<a class="scroll" href="#details">Подробнее <span aria-hidden="true">↓</span></a>
+		<a class="scroll" href="#details">{T.more} <span aria-hidden="true">↓</span></a>
 	</section>
 
 	<div class="sheet" id="details">
-		<section class="facts" aria-label="Главное">
+		<section class="facts" aria-label={T.factsAria}>
 			<dl>
 				{#each facts as [k, v, sub]}
 					<div><dt>{k}</dt><dd>{v}{#if sub}<small>{sub}</small>{/if}</dd></div>
 				{/each}
 			</dl>
-			<p class="fine">Расстояния по прямой, по береговой линии OpenStreetMap.</p>
+			<p class="fine">{T.factsFine}</p>
 		</section>
 
 		<section class="block">
-			<h2>Об объекте</h2>
-			<p class="lead">{p.description}</p>
-			{#if p.layout}
+			<h2>{T.about}</h2>
+			<p class="lead">{lp.description}</p>
+			{#if lp.layout}
 				<ul class="near">
-					{#each p.layout as h}<li>{h}</li>{/each}
+					{#each lp.layout as h}<li>{h}</li>{/each}
 				</ul>
 			{/if}
 		</section>
 
 		{#if p.plan}
 			<section class="block planb">
-				<h2>Планировка</h2>
-				<FloorPlan plan={p.plan} {photos} onOpen={(i) => (open = i)} />
+				<h2>{T.layout}</h2>
+				<FloorPlan plan={lp.plan} {photos} onOpen={(i) => (open = i)} />
 			</section>
 		{/if}
 
 		{#if flat.length}
-			<section class="gallery" aria-label="Фотографии">
-				<h2>Фото <span>{flat.length}</span></h2>
-				{#if p.demo}<p class="viz">Визуализации, созданные нейросетью для демонстрации подачи. Это не фото реального объекта.</p>{/if}
+			<section class="gallery" aria-label={T.photosAria}>
+				<h2>{T.photos} <span>{flat.length}</span></h2>
+				{#if p.demo}<p class="viz">{T.vizNote}</p>{/if}
 				<div class="grid">
 					{#each flat as { ph, i }, k}
-						<button class:wide={k === 0} onclick={() => (open = i)} aria-label="Открыть фото {k + 1}">
-							<img src={k === 0 ? ph.src : ph.thumb} alt="{p.title}, фото {k + 1}" width={ph.w} height={ph.h} loading={k < 3 ? 'eager' : 'lazy'} decoding="async" />
+						<button class:wide={k === 0} onclick={() => (open = i)} aria-label={T.openPhoto(k + 1)}>
+							<img src={k === 0 ? ph.src : ph.thumb} alt={T.photoAlt(lp.title, k + 1)} width={ph.w} height={ph.h} loading={k < 3 ? 'eager' : 'lazy'} decoding="async" />
 						</button>
 					{/each}
 				</div>
@@ -301,14 +609,14 @@
 
 		{#if p.media?.tour}
 			<section class="block">
-				<h2>Видео-обход</h2>
+				<h2>{T.tour}</h2>
 				<div class="tour">
 					{#if tourOn}
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video src={p.media.tour.src} poster={p.media.tour.poster} controls autoplay playsinline></video>
 					{:else}
 						<button class="play" onclick={() => ((tourOn = true), track('tour_play', { object: p.slug }))} style:background-image="url({p.media.tour.poster})">
-							<span>▶ Смотреть обход квартиры{#if p.media.tour.dur} · {Math.floor(p.media.tour.dur / 60)}:{String(p.media.tour.dur % 60).padStart(2, '0')}{/if}</span>
+							<span>{T.watchTour}{#if p.media.tour.dur} · {Math.floor(p.media.tour.dur / 60)}:{String(p.media.tour.dur % 60).padStart(2, '0')}{/if}</span>
 						</button>
 					{/if}
 				</div>
@@ -317,22 +625,22 @@
 
 		{#if p.complex}
 			<section class="block">
-				<h2>Комплекс</h2>
+				<h2>{T.complex}</h2>
 				{#if common.length}
 					<div class="cgrid">
 						{#each common as { ph, i }, k}
-							<button class:wide={k === 0} onclick={() => (open = i)} aria-label="Открыть фото комплекса {k + 1}">
-								<img src={k === 0 ? ph.src : ph.thumb} alt="{p.place}, территория комплекса, фото {k + 1}" width={ph.w} height={ph.h} loading="lazy" decoding="async" />
+							<button class:wide={k === 0} onclick={() => (open = i)} aria-label={T.openComplex(k + 1)}>
+								<img src={k === 0 ? ph.src : ph.thumb} alt={T.complexAlt(lp.place, k + 1)} width={ph.w} height={ph.h} loading="lazy" decoding="async" />
 							</button>
 						{/each}
 					</div>
 				{/if}
 				<ul class="chips">
-					{#each p.complex as h}<li>{h}</li>{/each}
+					{#each lp.complex as h}<li>{h}</li>{/each}
 				</ul>
-				{#if p.features}
+				{#if lp.features}
 					<ul class="chips quiet">
-						{#each p.features as h}<li>{h}</li>{/each}
+						{#each lp.features as h}<li>{h}</li>{/each}
 					</ul>
 				{/if}
 			</section>
@@ -340,62 +648,62 @@
 
 		{#if p.ctx?.pois?.length}
 			<section class="block">
-				<h2>Рядом пешком</h2>
+				<h2>{T.nearby}</h2>
 				<figure class="where">
-					<img src="/objects/{p.slug}/print/map.jpg" alt="3D-макет: {p.title} на карте, путь до моря" loading="lazy" width="1200" height="630" />
-					<figcaption>Макет по рельефу и OpenStreetMap: комплекс подсвечен, светлая линия — пешая дорога до моря.</figcaption>
+					<img src="/objects/{p.slug}/print/map.jpg" alt={T.mapAlt(lp.title)} loading="lazy" width="1200" height="630" />
+					<figcaption>{T.mapCap}</figcaption>
 				</figure>
 				<ul class="near walk">
-					{#if p.ctx.beach?.direct}<li><span>Пляж</span><em>≈ {p.ctx.beach.min} мин через территорию комплекса · {p.ctx.beach.straight} м по прямой; в обход по улицам {p.ctx.beach.streets.min} мин</em></li>{:else if p.ctx.beach}<li><span>Пляж</span><em>{p.ctx.beach.min} мин · {p.ctx.beach.walk} м по улицам, {p.ctx.beach.straight} м по прямой</em></li>{/if}
+					{#if p.ctx.beach?.direct}<li><span>{T.beach}</span><em>{T.beachDirect(p.ctx.beach.min, p.ctx.beach.straight, p.ctx.beach.streets.min)}</em></li>{:else if p.ctx.beach}<li><span>{T.beach}</span><em>{T.beachStreets(p.ctx.beach.min, p.ctx.beach.walk, p.ctx.beach.straight)}</em></li>{/if}
 					{#each p.ctx.pois.filter((q) => q.kind !== 'Ресторан') as q}
-						<li><span>{q.kind}</span><em>{q.min} мин · {q.walk < 1000 ? `${Math.round(q.walk / 10) * 10} м` : `${(q.walk / 1000).toFixed(1)} км`}</em></li>
+						<li><span>{placeName(q.kind, lang())}</span><em>{q.min} {F().min} · {walkDist(q.walk)}</em></li>
 					{/each}
-					{#if p.ctx.centre}<li><span>{p.ctx.centre.name}</span><em>{p.ctx.centre.min} мин · {(p.ctx.centre.walk / 1000).toFixed(1)} км</em></li>{/if}
+					{#if p.ctx.centre}<li><span>{placeName(p.ctx.centre.name, lang())}</span><em>{p.ctx.centre.min} {F().min} · {km1(p.ctx.centre.walk)}</em></li>{/if}
 				</ul>
-				<p class="fine">Пешие маршруты по OpenStreetMap. Рестораны и магазины внутри комплекса на карте не отмечены.{#if p.ctx.beach?.direct}{' '}Прохода к пляжу через комплекс на карте тоже нет, поэтому время до пляжа посчитано по прямой.{/if}</p>
+				<p class="fine">{T.nearFine}{#if p.ctx.beach?.direct}{' '}{T.nearFineDirect}{/if}</p>
 			</section>
 		{/if}
 
 		<section class="block">
-			<h2>Чем хорош</h2>
+			<h2>{T.highlights}</h2>
 			<ul class="near">
-				{#each p.highlights as h}<li>{h}</li>{/each}
+				{#each lp.highlights as h}<li>{h}</li>{/each}
 			</ul>
 		</section>
 
 		{#if p.price}
 			<section class="block">
-				<h2>Сколько стоит покупка</h2>
+				<h2>{T.costs}</h2>
 				<BuyCosts price={p.price} place={p.place} fee={p.fee} commission={p.highlights?.some((h) => /без комисси/i.test(h)) ? 0 : (p.commission ?? 0)} />
 			</section>
 		{/if}
 
 		{#if p.ctx?.climate}
 			<section class="block">
-				<h2>Море по месяцам</h2>
+				<h2>{T.climate}</h2>
 				<Climate climate={p.ctx.climate} src={p.ctx.climateSrc} />
 			</section>
 		{/if}
 
 		<section class="block">
-			<h2>Покупка</h2>
+			<h2>{T.buying}</h2>
 			<ul class="near">
-				<li>Запросим нотариальный акт собственника и справку об обременениях, прежде чем вы что-то заплатите</li>
-				{#if p.fee}<li>Проверим, что по таксе поддержки ({eur(p.fee)} в год) нет долгов перед комплексом</li>{/if}
-				<li>Оформим ЛНЧ и банковский счёт, если покупаете из-за рубежа</li>
-				<li>Подписать у нотариуса можно лично или по доверенности, приезжать необязательно</li>
+				<li>{T.check1}</li>
+				{#if p.fee}<li>{T.checkFee(eur(p.fee))}</li>{/if}
+				<li>{T.check2}</li>
+				<li>{T.check3}</li>
 			</ul>
-			<a class="link-quiet" href="/kak-kupit">Как купить недвижимость в Болгарии →</a>
+			<a class="link-quiet" href={L('/kak-kupit')}>{T.howTo}</a>
 		</section>
 
 		<section class="block" id="lead">
-			<h2>Показ или видеозвонок</h2>
+			<h2>{T.leadH}</h2>
 			<div class="leadbox">
-				<p class="lead">Покажем квартиру вживую или по видео и ответим на вопросы по документам. Обычно отвечаем в течение рабочего дня.</p>
+				<p class="lead">{T.leadP}</p>
 				<LeadForm subject={p.title} ask={['visit', 'purpose']} waText={waText} />
 			</div>
 			{#if p.pdf}
-				<a class="link-quiet pdfdl" href={p.pdf} download onclick={() => track('pdf_download', { object: p.slug })}>Карточка объекта в PDF · 3 страницы, удобно переслать →</a>
+				<a class="link-quiet pdfdl" href={p.pdf} download onclick={() => track('pdf_download', { object: p.slug })}>{T.pdf}</a>
 			{/if}
 		</section>
 	</div>
@@ -404,25 +712,25 @@
 {#if kino && playing}
 	<div class="titlecard" aria-hidden="true">
 		<b>{sun[month]?.time}</b>
-		<span><em>{MONTH[month]}</em><i class="sep"> · </i>солнце встаёт над морем</span>
+		<span><em>{monthLong(month)}</em><i class="sep"> · </i>{T.sunUp}</span>
 	</div>
 {:else if terr}
 	{#key viewOn}
 		<div class="titlecard up" aria-hidden="true">
-			<b>{floorN} этаж</b>
-			<span>вид с террасы<i class="sep"> · </i><em>{p.viewAz != null ? `на ${DIRW[compass(p.viewAz)] ?? 'море'}` : 'на море'}</em></span>
+			<b>{T.floorN(floorN)}</b>
+			<span>{T.terraceView}<i class="sep"> · </i><em>{p.viewAz != null && dirWord(p.viewAz) ? T.facing(dirWord(p.viewAz)) : T.seaward}</em></span>
 		</div>
 	{/key}
 {:else if kino && walkT >= 0 && p.ctx?.beach}
 	{#if atSea}
 		<div class="titlecard sea" aria-live="polite">
-			<b>{p.ctx.beach.min} мин</b>
-			<span>от двери до моря · {p.ctx.beach.walk} м пешком</span>
+			<b>{p.ctx.beach.min} {F().min}</b>
+			<span>{T.doorToSea(p.ctx.beach.walk)}</span>
 		</div>
 	{:else}
 		<div class="walkcard" aria-live="polite">
 			<b>{Math.floor((walkT * p.ctx.beach.min * 60) / 60)}:{String(Math.floor((walkT * p.ctx.beach.min * 60) % 60)).padStart(2, '0')}</b>
-			<span>{Math.round(walkT * p.ctx.beach.walk)} м · пешком до моря</span>
+			<span>{T.walkM(Math.round(walkT * p.ctx.beach.walk))}</span>
 			<i style:scale="{walkT} 1"></i>
 		</div>
 	{/if}
@@ -433,25 +741,25 @@
 		class="lightbox"
 		role="dialog"
 		aria-modal="true"
-		aria-label="Фото {open + 1} из {photos.length}"
+		aria-label={T.lbAria(open + 1, photos.length)}
 		ontouchstart={(e) => (sx = e.touches[0].clientX)}
 		ontouchend={(e) => {
 			const dx = e.changedTouches[0].clientX - sx;
 			if (Math.abs(dx) > 40) step(dx < 0 ? 1 : -1);
 		}}
 	>
-		<button class="bg" aria-label="Закрыть" onclick={() => (open = -1)}></button>
-		<img src={photos[open].src} alt="{p.title}, фото {open + 1}" />
-		<button class="nav prev" aria-label="Предыдущее" onclick={() => step(-1)}>←</button>
-		<button class="nav next" aria-label="Следующее" onclick={() => step(1)}>→</button>
-		<button class="x" aria-label="Закрыть" onclick={() => (open = -1)}>✕</button>
-		<span class="cnt">{open + 1} / {photos.length}{#if p.demo} · визуализация{/if}</span>
+		<button class="bg" aria-label={T.close} onclick={() => (open = -1)}></button>
+		<img src={photos[open].src} alt={T.photoAlt(lp.title, open + 1)} />
+		<button class="nav prev" aria-label={T.prev} onclick={() => step(-1)}>←</button>
+		<button class="nav next" aria-label={T.next} onclick={() => step(1)}>→</button>
+		<button class="x" aria-label={T.close} onclick={() => (open = -1)}>✕</button>
+		<span class="cnt">{open + 1} / {photos.length}{#if p.demo} · {T.viz}{/if}</span>
 	</div>
 {/if}
 
 <div class="sticky" class:cine={cine || terr}>
 	<Messengers compact text={waText} where="sticky {p.slug}" />
-	<a class="cta" href="#lead"><span>Записаться<span class="opt"> на показ</span></span><span class="arr">→</span></a>
+	<a class="cta" href="#lead"><span>{T.book}<span class="opt">{T.bookOpt}</span></span><span class="arr">→</span></a>
 </div>
 
 <style>

@@ -1,14 +1,39 @@
 <script>
 	import { reopenConsent } from '#lib/consent.svelte.js';
+	import { L, pick } from '#lib/i18n/index.svelte.js';
+	const DICT = {
+		ru: {
+			copy: '© 2026 Sea Estate · Недвижимость у моря · Болгария',
+			docs: 'Документы',
+			privacy: 'Конфиденциальность',
+			cookies: 'Настройки cookies',
+			note: 'Фото и видео объектов: реальная съёмка. Сгенерированные изображения подписаны «визуализация».'
+		},
+		en: {
+			copy: '© 2026 Sea Estate · Property by the sea · Bulgaria',
+			docs: 'Documents',
+			privacy: 'Privacy',
+			cookies: 'Cookie settings',
+			note: 'Property photos and videos are real footage. Generated images are labelled “visualisation”.'
+		},
+		bg: {
+			copy: '© 2026 Sea Estate · Имоти край морето · България',
+			docs: 'Документи',
+			privacy: 'Поверителност',
+			cookies: 'Настройки на бисквитките',
+			note: 'Снимките и видеата на имотите са реални. Генерираните изображения са с надпис „визуализация“.'
+		}
+	};
+	const T = $derived(pick(DICT));
 </script>
 
 <footer class="foot">
-	<span>© 2026 Sea Estate · Недвижимость у моря · Болгария</span>
-	<nav aria-label="Документы">
-		<a href="/konfidencialnost">Конфиденциальность</a>
-		<button onclick={reopenConsent}>Настройки cookies</button>
+	<span>{T.copy}</span>
+	<nav aria-label={T.docs}>
+		<a href={L('/konfidencialnost')}>{T.privacy}</a>
+		<button onclick={reopenConsent}>{T.cookies}</button>
 	</nav>
-	<span class="note">Фото и видео объектов — реальная съёмка. Сгенерированные изображения подписаны «визуализация».</span>
+	<span class="note">{T.note}</span>
 </footer>
 
 <style>

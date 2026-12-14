@@ -2,6 +2,13 @@
 	import Viz from '#lib/Viz.svelte';
 	import { page } from '$app/state';
 	import { stage } from '#lib/stage/state.svelte.js';
+	import { L, pick } from '#lib/i18n/index.svelte.js';
+	const DICT = {
+		ru: { h1: 'Здесь только море', p: 'Такой страницы нет. Возможно, объект уже продан.', cta: 'Ко всем объектам' },
+		en: { h1: 'Only the sea here', p: 'This page does not exist. The property may already be sold.', cta: 'See all properties' },
+		bg: { h1: 'Тук има само море', p: 'Такава страница няма. Възможно е имотът вече да е продаден.', cta: 'Към всички имоти' }
+	};
+	const T = $derived(pick(DICT));
 	$effect(() => {
 		stage.dim = 0.6;
 	});
@@ -12,9 +19,9 @@
 <Viz name="empty-beach" cls="bg" eager alt="" w={1920} h={1080} />
 <article class="page">
 	<p class="kicker">{page.status}</p>
-	<h1>Здесь только море</h1>
-	<p>Такой страницы нет. Возможно, объект уже продан.</p>
-	<a class="cta" href="/"><span>Ко всем объектам</span><span class="arr">→</span></a>
+	<h1>{T.h1}</h1>
+	<p>{T.p}</p>
+	<a class="cta" href={L('/')}><span>{T.cta}</span><span class="arr">→</span></a>
 </article>
 
 <style>

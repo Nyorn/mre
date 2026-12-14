@@ -1,17 +1,288 @@
 <script>
 	import Viz from '#lib/Viz.svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
-	import { formatDistance } from '#lib/geo/math.js';
 	import LeadForm from '#lib/LeadForm.svelte';
 	import { CONTACTS } from '#lib/contacts.js';
 	import SiteFooter from '#lib/SiteFooter.svelte';
+	import { lang, L, pick, F, LOCALE } from '#lib/i18n/index.svelte.js';
+	import { localProp } from '#lib/i18n/props.js';
+
+	const lc = (s) => s[0].toLowerCase() + s.slice(1);
+	const ruPlural = (n, one, few, many) => {
+		const a = n % 10, b = n % 100;
+		return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+	};
+	const DICT = {
+		ru: {
+			metaTitle: 'Квартиры и дома у моря в Болгарии · Sea Estate',
+			ogDesc: 'Квартиры и дома у Чёрного моря. Подбираем жильё, проверяем документы и сопровождаем сделку до получения ключей.',
+			metaDesc: 'Квартиры и дома у Чёрного моря в Болгарии. Подбираем жильё под ваши пожелания, проверяем документы, помогаем с ЛНЧ и сопровождаем сделку до получения ключей. У каждого объекта указано расстояние до моря.',
+			words: ['Болгарское', 'побережье', 'ближе,', 'чем', 'кажется'],
+			heroP: 'Квартиры и дома у Чёрного моря. Подбираем жильё под ваши пожелания, проверяем документы и сопровождаем сделку от первого знакомства до получения ключей.',
+			heroCta: 'Подобрать жильё',
+			c1k: 'День · выбор берега',
+			c1h: 'Поможем выбрать город',
+			c1p: 'Побережье Болгарии тянется на 378 км. На севере скалы и тихие бухты, в центре курорты и марины, на юге длинные пляжи и старые города. Расскажите, как собираетесь жить у моря, и мы предложим одно-два подходящих места.',
+			c2k: 'Закат · расстояние до моря',
+			c2h: 'Сколько на самом деле идти до моря',
+			c2p: '«Первой линией» в объявлениях называют даже дом через три улицы. Поэтому у каждого нашего объекта указано расстояние до воды по прямой и время до пляжа пешком.',
+			proof: (t, place, d, n) => `Например, ${lc(t)} в ${place === 'Обзор' ? 'Обзоре' : place}: ${d} до воды и ${n} ${ruPlural(n, 'минута', 'минуты', 'минут')} до пляжа.`,
+			c3k: 'Ночь · до ключей',
+			c3h: 'Документы проверим сами',
+			c3p: 'Проверим собственника и обременения, оформим ЛНЧ и счёт в банке, договоримся с нотариусом и проследим за регистрацией. Приезжать необязательно: подписать можно по нотариальной доверенности. После сделки переоформим коммунальные договоры и, если нужно, поможем сдавать квартиру.',
+			c3cta: 'Что входит в сопровождение ↓',
+			objK: 'Объекты',
+			objH: 'Сейчас в продаже',
+			noFee: 'без комиссии для покупателя',
+			demo: 'демо',
+			onRequest: 'Цена по запросу',
+			perM2: 'за',
+			toSea: 'до моря',
+			walkBeach: 'мин пешком до пляжа',
+			askH: 'Не нашли своё?',
+			askP: 'Напишите город, бюджет и зачем покупаете: жить, отдыхать или сдавать. Пришлём подборку с теми же цифрами: цена, расстояние до моря, расходы.',
+			askGo: 'Получить подборку →',
+			svcK: 'Услуги',
+			svcH: 'Что входит в сопровождение',
+			services: [
+				['Подбор', 'Предлагаем только то, что проверили сами: расстояние до моря, состояние квартиры, документы и расходы на содержание. Показываем вживую или по видеосвязи.'],
+				['Проверка', 'Нотариальный акт собственника, справка об обременениях из Имущественного регистра, кадастровая схема, а для новостроек ещё и документ о вводе в эксплуатацию. Если с документами что-то не так, скажем сразу.'],
+				['Документы для иностранца', 'ЛНЧ, банковский счёт в Болгарии, переводы, нотариальная доверенность, регистрация в BULSTAT в течение 7 дней после сделки.'],
+				['Сделка', 'Предварительный договор, задаток, нотариальный акт. В тот же день нотариус подаёт акт в Имущественный регистр, а мы следим, чтобы регистрация прошла.'],
+				['После ключей', 'Местный налог и такса за мусор, вода, свет, интернет, договор с управляющей компанией комплекса. Если хотите, возьмём на себя управление и сдачу в аренду.']
+			],
+			vizAlt: 'Песчаный пляж и курортный городок на болгарском побережье ранним утром',
+			costK: 'Расходы',
+			costH: 'Расходы сверх цены: около 3–4 %',
+			costLead: 'Ставки меняются, поэтому точную сумму по вашему объекту назовём до задатка.',
+			costLink: 'Как проходит покупка по шагам →',
+			costs: [
+				['Местный налог на переход права', '2–2,5 %', 'зависит от общины'],
+				['Нотариус', 'около 1 %', ''],
+				['Регистрация в Имущественном регистре', '0,1 %', ''],
+				['Переводы и доверенность', '⟦по факту⟧', ''],
+				['Наши услуги', '0 € для покупателя', 'по объектам из каталога']
+			],
+			whyK: 'Почему мы',
+			whyH: 'Покупку ведёт одна команда',
+			years: 'лет',
+			yearsT: 'работаем на побережье',
+			dealsT: 'закрытых сделок',
+			langsT: 'сопровождаем и переводим документы',
+			mapB: 'По карте',
+			mapT: 'меряем расстояние до моря у каждого объекта, на глаз не округляем',
+			faqK: 'Вопросы',
+			faqH: 'Частые вопросы',
+			faq: [
+				['Может ли иностранец купить квартиру?', 'Да. Квартиры и дома иностранцы покупают без ограничений, на своё имя.'],
+				['А дом с землёй?', 'Граждане ЕС покупают землю на своё имя. Для остальных землю под домом оформляем на болгарскую фирму (ЕООД), её регистрацию возьмём на себя.'],
+				['Нужно ли приезжать на сделку?', 'Нет. Объект покажем по видео, а подписать можно по нотариальной доверенности.'],
+				['Сколько стоит содержание?', 'Ежегодный налог на недвижимость и такса за мусор, а в комплексах ещё и взнос за обслуживание. По каждому объекту называем сумму заранее.'],
+				['Можно ли сдавать квартиру?', 'Да. Подскажем, как оформить сдачу, и при желании возьмём управление на себя.']
+			],
+			leadK: 'Заявка',
+			leadH: 'Расскажите, что ищете',
+			leadP: 'Хватит имени и телефона. Перезвоним или напишем в WhatsApp либо Telegram, как вам удобнее.',
+			nowBg: 'В Болгарии сейчас',
+			open: 'мы на связи',
+			closed: 'ответим утром, с 9:00',
+			sunrise: 'Солнце встаёт прямо из моря: на востоке здесь только вода',
+			ruler: 'Метры до воды считаем по реальной береговой линии',
+			houses: 'домов на макете',
+			roadLights: 'огней на дорогах',
+			lighthouses: 'маяка зажигаются',
+			lightsOn: 'Побережье включает огни',
+			dayAria: 'Время суток на макете',
+			day: ['Рассвет', 'День', 'Закат', 'Ночь'],
+			hide: 'Скрыть',
+			objects: 'Объекты',
+			mapH: 'Объекты на карте',
+			demoP: ' (демо)',
+			note: 'Цены и площади взяты из документов, расстояния до моря посчитаны по карте.'
+		},
+		en: {
+			metaTitle: 'Apartments and houses by the sea in Bulgaria · Sea Estate',
+			ogDesc: 'Apartments and houses on the Black Sea. We find you a home, check the documents and see the purchase through until you get the keys.',
+			metaDesc: 'Apartments and houses on the Black Sea coast of Bulgaria. We find a home that fits what you want, check the documents, help with your LNCh and see the purchase through until you get the keys. Every listing shows the distance to the sea.',
+			words: ['The', 'Bulgarian', 'coast', 'is', 'closer', 'than', 'you', 'think'],
+			heroP: 'Apartments and houses on the Black Sea. We find a home that fits what you want, check the documents and see the purchase through, from our first conversation to the day you get the keys.',
+			heroCta: 'Find a home',
+			c1k: 'Day · choosing the coast',
+			c1h: 'We’ll help you choose a town',
+			c1p: 'Bulgaria’s coast runs for 378 km. The north has cliffs and quiet bays, the centre has resorts and marinas, and the south has long beaches and old towns. Tell us how you plan to live by the sea and we’ll suggest one or two places that suit you.',
+			c2k: 'Sunset · distance to the sea',
+			c2h: 'How far it really is to the sea',
+			c2p: 'Listings call a building “first line” even when it is three streets back. That’s why every property we list shows the straight-line distance to the water and the walking time to the beach.',
+			proof: (t, place, d, n) => `For example, the ${lc(t)} in ${place}: ${d} to the water and ${n} ${n === 1 ? 'minute’s' : 'minutes’'} walk to the beach.`,
+			c3k: 'Night · to the keys',
+			c3h: 'We check the documents ourselves',
+			c3p: 'We check the owner and any encumbrances, sort out your LNCh and a bank account, arrange the notary and follow the registration through. You don’t have to travel: you can sign with a notarised power of attorney. After the purchase we transfer the utility contracts to you and, if you need it, help you let the apartment.',
+			c3cta: 'What our support includes ↓',
+			objK: 'Properties',
+			objH: 'For sale now',
+			noFee: 'no commission for the buyer',
+			demo: 'demo',
+			onRequest: 'Price on request',
+			perM2: 'per',
+			toSea: 'to the sea',
+			walkBeach: 'min walk to the beach',
+			askH: 'Can’t find the right one?',
+			askP: 'Tell us the town, your budget and why you’re buying: to live, for holidays or to let. We’ll send you a selection with the same figures: price, distance to the sea, running costs.',
+			askGo: 'Get a selection →',
+			svcK: 'Services',
+			svcH: 'What our support includes',
+			services: [
+				['Finding a property', 'We only offer what we have checked ourselves: distance to the sea, the condition of the apartment, the documents and the running costs. We show it in person or on a video call.'],
+				['Checks', 'The owner’s notary deed, a certificate of encumbrances from the Property Register, the cadastral scheme and, for new builds, the occupancy permit (Act 16). If something is wrong with the documents, we tell you straight away.'],
+				['Paperwork for foreign buyers', 'LNCh, a Bulgarian bank account, translations, a notarised power of attorney, BULSTAT registration within 7 days of the purchase.'],
+				['The purchase', 'Preliminary contract, deposit, notary deed. The notary files the deed with the Property Register the same day, and we make sure the registration goes through.'],
+				['After the keys', 'Local tax and the waste collection fee, water, electricity, internet, the contract with the complex’s management company. If you like, we can manage the property and let it for you.']
+			],
+			vizAlt: 'Sandy beach and a resort town on the Bulgarian coast in the early morning',
+			costK: 'Costs',
+			costH: 'Costs on top of the price: about 3–4%',
+			costLead: 'Rates change, so we’ll give you the exact amount for your property before you pay the deposit.',
+			costLink: 'How buying works, step by step →',
+			costs: [
+				['Local property transfer tax', '2–2.5%', 'depends on the municipality'],
+				['Notary', 'about 1%', ''],
+				['Registration in the Property Register', '0.1%', ''],
+				['Translations and power of attorney', '⟦at cost⟧', ''],
+				['Our services', '0 € for the buyer', 'for properties in our catalogue']
+			],
+			whyK: 'Why us',
+			whyH: 'One team handles your purchase',
+			years: 'years',
+			yearsT: 'working on the coast',
+			dealsT: 'deals completed',
+			langsT: 'we support you and translate documents',
+			mapB: 'On the map',
+			mapT: 'we measure the distance to the sea for every property and don’t round it by eye',
+			faqK: 'Questions',
+			faqH: 'Frequently asked questions',
+			faq: [
+				['Can a foreigner buy an apartment?', 'Yes. Foreigners buy apartments and houses in their own name, with no restrictions.'],
+				['What about a house with land?', 'EU citizens buy land in their own name. For everyone else, the land under the house is registered to a Bulgarian company (EOOD), and we take care of setting it up.'],
+				['Do I need to come for the purchase?', 'No. We’ll show you the property on video, and you can sign with a notarised power of attorney.'],
+				['How much does upkeep cost?', 'Annual property tax and the waste collection fee, plus a maintenance fee in complexes. We tell you the amount for each property in advance.'],
+				['Can I let the apartment?', 'Yes. We’ll explain how to set up letting and, if you want, manage it for you.']
+			],
+			leadK: 'Enquiry',
+			leadH: 'Tell us what you’re looking for',
+			leadP: 'Your name and phone number are enough. We’ll call you back or message you on WhatsApp or Telegram, whichever suits you.',
+			nowBg: 'Time in Bulgaria:',
+			open: 'we’re available',
+			closed: 'we’ll reply in the morning, from 9:00',
+			sunrise: 'The sun rises straight out of the sea: to the east there is only water',
+			ruler: 'We measure the metres to the water along the real coastline',
+			houses: 'houses on the model',
+			roadLights: 'lights on the roads',
+			lighthouses: 'lighthouses come on',
+			lightsOn: 'The coast turns its lights on',
+			dayAria: 'Time of day on the model',
+			day: ['Sunrise', 'Day', 'Sunset', 'Night'],
+			hide: 'Hide',
+			objects: 'Properties',
+			mapH: 'Properties on the map',
+			demoP: ' (demo)',
+			note: 'Prices and floor areas come from the documents; distances to the sea are measured on the map.'
+		},
+		bg: {
+			metaTitle: 'Апартаменти и къщи край морето в България · Sea Estate',
+			ogDesc: 'Апартаменти и къщи на Черно море. Подбираме жилище, проверяваме документите и ви съпровождаме в сделката до получаването на ключовете.',
+			metaDesc: 'Апартаменти и къщи на Черноморието в България. Подбираме жилище според вашите желания, проверяваме документите, помагаме с ЛНЧ и ви съпровождаме в сделката до получаването на ключовете. При всеки имот е посочено разстоянието до морето.',
+			words: ['Българското', 'крайбрежие', 'е', 'по-близо,', 'отколкото', 'изглежда'],
+			heroP: 'Апартаменти и къщи на Черно море. Подбираме жилище според вашите желания, проверяваме документите и ви съпровождаме в сделката от първия разговор до получаването на ключовете.',
+			heroCta: 'Подбор на жилище',
+			c1k: 'Ден · избор на бряг',
+			c1h: 'Ще ви помогнем да изберете град',
+			c1p: 'Българското крайбрежие е дълго 378 км. На север има скали и тихи заливи, в центъра курорти и яхтени пристанища, на юг дълги плажове и стари градове. Разкажете ни как смятате да живеете край морето и ще ви предложим едно-две подходящи места.',
+			c2k: 'Залез · разстояние до морето',
+			c2h: 'Колко всъщност се върви до морето',
+			c2p: 'В обявите наричат „първа линия“ дори сграда през три улици. Затова при всеки наш имот е посочено разстоянието до водата по права линия и времето пеша до плажа.',
+			proof: (t, place, d, n) => `Например ${lc(t)} в ${place}: ${d} до водата и ${n} ${n === 1 ? 'минута' : 'минути'} пеша до плажа.`,
+			c3k: 'Нощ · до ключовете',
+			c3h: 'Документите проверяваме сами',
+			c3p: 'Проверяваме собственика и тежестите, вадим ЛНЧ и банкова сметка, уговаряме нотариуса и следим вписването. Не е задължително да идвате: можете да подпишете с нотариално заверено пълномощно. След сделката прехвърляме договорите за комунални услуги и, ако е нужно, помагаме с отдаването на апартамента под наем.',
+			c3cta: 'Какво включва съпровождането ↓',
+			objK: 'Имоти',
+			objH: 'В продажба сега',
+			noFee: 'без комисиона за купувача',
+			demo: 'демо',
+			onRequest: 'Цена при запитване',
+			perM2: 'на',
+			toSea: 'до морето',
+			walkBeach: 'мин пеша до плажа',
+			askH: 'Не намерихте подходящо?',
+			askP: 'Напишете ни град, бюджет и с каква цел купувате: за живеене, за почивка или за отдаване под наем. Ще ви изпратим подборка със същите данни: цена, разстояние до морето, разходи.',
+			askGo: 'Получете подборка →',
+			svcK: 'Услуги',
+			svcH: 'Какво включва съпровождането',
+			services: [
+				['Подбор', 'Предлагаме само имоти, които сме проверили сами: разстояние до морето, състояние на апартамента, документи и разходи за поддръжка. Показваме ги на място или по видеовръзка.'],
+				['Проверка', 'Нотариалният акт на собственика, удостоверение за тежести от Имотния регистър, кадастрална скица, а при новото строителство и удостоверение за въвеждане в експлоатация (Акт 16). Ако нещо с документите не е наред, казваме веднага.'],
+				['Документи за чужденци', 'ЛНЧ, банкова сметка в България, преводи, нотариално заверено пълномощно, регистрация в БУЛСТАТ до 7 дни след сделката.'],
+				['Сделка', 'Предварителен договор, капаро, нотариален акт. В същия ден нотариусът внася акта в Имотния регистър, а ние следим вписването да мине.'],
+				['След ключовете', 'Местен данък и такса битови отпадъци, вода, ток, интернет, договор с фирмата, която управлява комплекса. Ако желаете, поемаме управлението и отдаването под наем.']
+			],
+			vizAlt: 'Пясъчен плаж и курортно градче на българското крайбрежие рано сутрин',
+			costK: 'Разходи',
+			costH: 'Разходи над цената: около 3–4 %',
+			costLead: 'Ставките се променят, затова точната сума за вашия имот ще ви кажем преди капарото.',
+			costLink: 'Как протича покупката стъпка по стъпка →',
+			costs: [
+				['Местен данък при придобиване', '2–2,5 %', 'зависи от общината'],
+				['Нотариус', 'около 1 %', ''],
+				['Вписване в Имотния регистър', '0,1 %', ''],
+				['Преводи и пълномощно', '⟦по факт⟧', ''],
+				['Нашите услуги', '0 € за купувача', 'за имотите от каталога']
+			],
+			whyK: 'Защо ние',
+			whyH: 'Покупката се води от един екип',
+			years: 'години',
+			yearsT: 'работим по крайбрежието',
+			dealsT: 'приключени сделки',
+			langsT: 'съпровождаме ви и превеждаме документите',
+			mapB: 'По картата',
+			mapT: 'измерваме разстоянието до морето за всеки имот, не закръгляме на око',
+			faqK: 'Въпроси',
+			faqH: 'Често задавани въпроси',
+			faq: [
+				['Може ли чужденец да купи апартамент?', 'Да. Чужденците купуват апартаменти и къщи на свое име без ограничения.'],
+				['А къща със земя?', 'Гражданите на ЕС купуват земя на свое име. За останалите земята под къщата се оформя на българска фирма (ЕООД), а регистрацията ѝ поемаме ние.'],
+				['Трябва ли да идвам за сделката?', 'Не. Ще ви покажем имота по видео, а можете да подпишете с нотариално заверено пълномощно.'],
+				['Колко струва поддръжката?', 'Годишен данък върху недвижимия имот и такса битови отпадъци, а в комплексите и такса поддръжка. За всеки имот казваме сумата предварително.'],
+				['Може ли апартаментът да се отдава под наем?', 'Да. Ще ви обясним как да оформите отдаването под наем и, ако желаете, ще поемем управлението.']
+			],
+			leadK: 'Заявка',
+			leadH: 'Разкажете какво търсите',
+			leadP: 'Достатъчни са име и телефон. Ще ви се обадим или ще ви пишем в WhatsApp или Telegram, както ви е удобно.',
+			nowBg: 'В България сега е',
+			open: 'на линия сме',
+			closed: 'ще отговорим сутринта, от 9:00',
+			sunrise: 'Слънцето изгрява направо от морето: на изток тук има само вода',
+			ruler: 'Метрите до водата смятаме по реалната брегова линия',
+			houses: 'сгради на макета',
+			roadLights: 'светлини по пътищата',
+			lighthouses: 'фара светват',
+			lightsOn: 'Крайбрежието запалва светлините си',
+			dayAria: 'Време от денонощието на макета',
+			day: ['Изгрев', 'Ден', 'Залез', 'Нощ'],
+			hide: 'Скрий',
+			objects: 'Имоти',
+			mapH: 'Имоти на картата',
+			demoP: ' (демо)',
+			note: 'Цените и площите са взети от документите, разстоянията до морето са измерени по картата.'
+		}
+	};
 
 	let { data } = $props();
-	const words = ['Болгарское', 'побережье', 'ближе,', 'чем', 'кажется'];
-	const eur = (n) => `${n.toLocaleString('ru-RU')} €`;
+	const T = $derived(pick(DICT));
+	const f = $derived(F());
 	// the nearest real object proves the "metres, not words" line with its own numbers
 	const listed = $derived(data.properties.filter((p) => !p.hidden));
 	const proof = $derived([...listed].filter((p) => p.ctx?.beach && !p.demo).sort((a, b) => a.sea.meters - b.sea.meters)[0]);
+	const proofL = $derived(proof && localProp(proof, lang()));
 	let storyEl = $state();
 	/** 0..1: how far the page has scrolled past the story into the info sheet */
 	let past = $state(0);
@@ -31,10 +302,10 @@
 		((['intro', 'turn', 'over'].includes(stage.phase) && !stage.explore) || !stage.webgl) && scrolled < 0.08
 	);
 	const DAY = [
-		{ name: 'Рассвет', time: '06:10', at: 0 },
-		{ name: 'День', time: '13:00', at: 0.34 },
-		{ name: 'Закат', time: '19:40', at: 0.68 },
-		{ name: 'Ночь', time: '23:30', at: 1 }
+		{ time: '06:10', at: 0 },
+		{ time: '13:00', at: 0.34 },
+		{ time: '19:40', at: 0.68 },
+		{ time: '23:30', at: 1 }
 	];
 	// interludes between chapters: local progress 0..1 while the camera travels from one time of day to the next
 	const seg = (k) => Math.min(1, Math.max(0, (scrolled - DAY[k].at) / (DAY[k + 1].at - DAY[k].at)));
@@ -74,34 +345,12 @@
 			stage.sheet = false;
 		};
 	});
-	const services = [
-		['Подбор', 'Предлагаем только то, что проверили сами: расстояние до моря, состояние квартиры, документы и расходы на содержание. Показываем вживую или по видеосвязи.'],
-		['Проверка', 'Нотариальный акт собственника, справка об обременениях из Имущественного регистра, кадастровая схема, а для новостроек ещё и документ о вводе в эксплуатацию. Если с документами что-то не так, скажем сразу.'],
-		['Документы для иностранца', 'ЛНЧ, банковский счёт в Болгарии, переводы, нотариальная доверенность, регистрация в BULSTAT в течение 7 дней после сделки.'],
-		['Сделка', 'Предварительный договор, задаток, нотариальный акт. В тот же день нотариус подаёт акт в Имущественный регистр, а мы следим, чтобы регистрация прошла.'],
-		['После ключей', 'Местный налог и такса за мусор, вода, свет, интернет, договор с управляющей компанией комплекса. Если хотите, возьмём на себя управление и сдачу в аренду.']
-	];
-	const costs = $derived(
-		[
-			['Местный налог на переход права', '2–2,5 %', 'зависит от общины'],
-			['Нотариус', 'около 1 %', ''],
-			['Регистрация в Имущественном регистре', '0,1 %', ''],
-			['Переводы и доверенность', '⟦по факту⟧', ''],
-			['Наши услуги', '0 € для покупателя', 'по объектам из каталога']
-		].filter(([, v]) => data.preview || !v.startsWith('⟦')) // live: unfilled owner values stay hidden
-	);
-	const faq = [
-		['Может ли иностранец купить квартиру?', 'Да. Квартиры и дома иностранцы покупают без ограничений, на своё имя.'],
-		['А дом с землёй?', 'Граждане ЕС покупают землю на своё имя. Для остальных землю под домом оформляем на болгарскую фирму (ЕООД), её регистрацию возьмём на себя.'],
-		['Нужно ли приезжать на сделку?', 'Нет. Объект покажем по видео, а подписать можно по нотариальной доверенности.'],
-		['Сколько стоит содержание?', 'Ежегодный налог на недвижимость и такса за мусор, а в комплексах ещё и взнос за обслуживание. По каждому объекту называем сумму заранее.'],
-		['Можно ли сдавать квартиру?', 'Да. Подскажем, как оформить сдачу, и при желании возьмём управление на себя.']
-	];
-	const sofia = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit', hour12: false });
+	const costs = $derived(T.costs.filter(([, v]) => data.preview || !v.startsWith('⟦'))); // live: unfilled owner values stay hidden
 	const sofiaHour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Sofia', hour: 'numeric', hour12: false }).format(new Date()));
 	let nowBg = $state('');
 	let open = $state(true);
 	$effect(() => {
+		const sofia = new Intl.DateTimeFormat(LOCALE[lang()], { timeZone: 'Europe/Sofia', hour: '2-digit', minute: '2-digit', hour12: false });
 		const tick = () => {
 			nowBg = sofia.format(new Date());
 			const h = sofiaHour();
@@ -114,23 +363,20 @@
 </script>
 
 <svelte:head>
-	<title>Квартиры и дома у моря в Болгарии · Sea Estate</title>
-	<meta property="og:title" content="Квартиры и дома у моря в Болгарии · Sea Estate" />
-	<meta property="og:description" content="Квартиры и дома у Чёрного моря. Подбираем жильё, проверяем документы и сопровождаем сделку до получения ключей." />
-	<meta
-		name="description"
-		content="Квартиры и дома у Чёрного моря в Болгарии. Подбираем жильё под ваши пожелания, проверяем документы, помогаем с ЛНЧ и сопровождаем сделку до получения ключей. У каждого объекта указано расстояние до моря."
-	/>
+	<title>{T.metaTitle}</title>
+	<meta property="og:title" content={T.metaTitle} />
+	<meta property="og:description" content={T.ogDesc} />
+	<meta name="description" content={T.metaDesc} />
 </svelte:head>
 
 <section class="hero" class:early class:loading={stage.curtain} class:on={heroOn || (stage.explore && scrolled < 0.08)} class:aside={stage.explore} style:--base={stage.phase === 'intro' ? '0.9s' : '0.05s'} aria-labelledby="h">
 	<h1 id="h" data-avoid={heroOn ? '' : undefined}>
-		{#each words as w, i}
+		{#each T.words as w, i}
 			<span class="w" style:--i={i}><span>{w}</span></span>{' '}
 		{/each}
 	</h1>
-	<p data-avoid={heroOn ? "" : undefined}>Квартиры и дома у Чёрного моря. Подбираем жильё под ваши пожелания, проверяем документы и сопровождаем сделку от первого знакомства до получения ключей.</p>
-	<a class="cta hcta" href="#zayavka" data-avoid={heroOn ? "" : undefined}>Подобрать жильё</a>
+	<p data-avoid={heroOn ? "" : undefined}>{T.heroP}</p>
+	<a class="cta hcta" href="#zayavka" data-avoid={heroOn ? "" : undefined}>{T.heroCta}</a>
 </section>
 
 <svelte:window onscroll={onScroll} onresize={onScroll} />
@@ -138,80 +384,73 @@
 <div class="story" bind:this={storyEl} class:on={stage.phase === 'over' || !stage.webgl} class:aside={stage.explore}>
 	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c1" aria-labelledby="c1">
-		<small>День · выбор берега</small>
-		<h2 id="c1">Поможем выбрать город</h2>
-		<p>
-			Побережье Болгарии тянется на 378 км. На севере скалы и тихие бухты, в центре курорты и марины, на юге длинные
-			пляжи и старые города. Расскажите, как собираетесь жить у моря, и мы предложим одно-два подходящих места.
-		</p>
+		<small>{T.c1k}</small>
+		<h2 id="c1">{T.c1h}</h2>
+		<p>{T.c1p}</p>
 	</section>
 	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c2" aria-labelledby="c2">
-		<small>Закат · честный метраж</small>
-		<h2 id="c2">Сколько на самом деле идти до моря</h2>
+		<small>{T.c2k}</small>
+		<h2 id="c2">{T.c2h}</h2>
 		<p>
-			«Первой линией» в объявлениях называют даже дом через три улицы. Поэтому у каждого нашего объекта указано
-			расстояние до воды по прямой и время до пляжа пешком.{#if proof}{' '}Например, {proof.title[0].toLowerCase() + proof.title.slice(1)} в {proof.place === 'Обзор' ? 'Обзоре' : proof.place}: {formatDistance(proof.sea.meters)} до воды и {proof.ctx.beach.min} минут до пляжа.{/if}
+			{T.c2p}{#if proofL}{' '}{T.proof(proofL.title, proofL.place, f.dist(proofL.sea.meters), proofL.ctx.beach.min)}{/if}
 		</p>
 	</section>
 	<div class="gap" aria-hidden="true"></div>
 	<section class="chapter c3" aria-labelledby="c3">
-		<small>Ночь · до ключей</small>
-		<h2 id="c3">Документы проверим сами</h2>
-		<p>
-			Проверим собственника и обременения, оформим ЛНЧ и счёт в банке, договоримся с нотариусом и проследим за
-			регистрацией. Приезжать необязательно: подписать можно по нотариальной доверенности. После сделки переоформим
-			коммунальные договоры и, если нужно, поможем сдавать квартиру.
-		</p>
-		<a class="cta" href="#uslugi">Что входит в сопровождение ↓</a>
+		<small>{T.c3k}</small>
+		<h2 id="c3">{T.c3h}</h2>
+		<p>{T.c3p}</p>
+		<a class="cta" href="#uslugi">{T.c3cta}</a>
 	</section>
 </div>
 
 <div class="more" class:on={past > 0.02}>
 	<section id="obekty" class="blk" aria-labelledby="oh">
-		<small class="k">Объекты</small>
-		<h2 id="oh">Сейчас в продаже</h2>
+		<small class="k">{T.objK}</small>
+		<h2 id="oh">{T.objH}</h2>
 		<ul class="cards">
 			{#each listed as p (p.slug)}
 				{@const ph = p.media?.photos?.[0]}
+				{@const lp = localProp(p, lang())}
 				<li>
-					<a href="/objects/{p.slug}">
+					<a href={L(`/objects/${p.slug}`)}>
 						{#if ph}<img src={ph.src} alt="" width={ph.w} height={ph.h} loading="lazy" decoding="async" />{/if}
-						<span class="pl">{p.place}{#if p.highlights?.includes('Без комиссии для покупателя')}{' '}· без комиссии для покупателя{/if}</span>
-						<b>{p.title}{#if p.demo}{' '}<span class="demo-tag">демо</span>{/if}</b>
-						<span class="pr">{p.price ? eur(p.price) : 'Цена по запросу'}{#if p.price && p.area}<em>{p.area} м² · {eur(Math.round(p.price / p.area))} за м²</em>{/if}</span>
-						<span class="sea"><i></i>{formatDistance(p.sea.meters)} до моря{#if p.ctx?.beach}{' '}· {p.ctx.beach.min} мин пешком до пляжа{/if}</span>
+						<span class="pl">{lp.place}{#if p.highlights?.includes('Без комиссии для покупателя')}{' '}· {T.noFee}{/if}</span>
+						<b>{lp.title}{#if p.demo}{' '}<span class="demo-tag">{T.demo}</span>{/if}</b>
+						<span class="pr">{p.price ? f.eur(p.price) : T.onRequest}{#if p.price && p.area}<em>{p.area} {f.m}² · {f.eur(Math.round(p.price / p.area))} {T.perM2} {f.m}²</em>{/if}</span>
+						<span class="sea"><i></i>{f.dist(p.sea.meters)} {T.toSea}{#if p.ctx?.beach}{' '}· {p.ctx.beach.min} {T.walkBeach}{/if}</span>
 					</a>
 				</li>
 			{/each}
 			<li class="ask">
 				<a href="#zayavka">
-					<b>Не нашли своё?</b>
-					<span>Напишите город, бюджет и зачем покупаете: жить, отдыхать или сдавать. Пришлём подборку с теми же цифрами: цена, расстояние до моря, расходы.</span>
-					<span class="go">Получить подборку →</span>
+					<b>{T.askH}</b>
+					<span>{T.askP}</span>
+					<span class="go">{T.askGo}</span>
 				</a>
 			</li>
 		</ul>
 	</section>
 
 	<section id="uslugi" class="blk" aria-labelledby="sh">
-		<small class="k">Услуги</small>
-		<h2 id="sh">Что входит в сопровождение</h2>
+		<small class="k">{T.svcK}</small>
+		<h2 id="sh">{T.svcH}</h2>
 		<ol class="svc">
-			{#each services as [t, d], i}
+			{#each T.services as [t, d], i}
 				<li><span class="n">{String(i + 1).padStart(2, '0')}</span><h3>{t}</h3><p>{d}</p></li>
 			{/each}
 		</ol>
 	</section>
 
-	<Viz name="coast-morning" cls="band" alt="Песчаный пляж и курортный городок на болгарском побережье ранним утром" w={1920} h={823} />
+	<Viz name="coast-morning" cls="band" alt={T.vizAlt} w={1920} h={823} />
 
 	<section class="blk two" aria-labelledby="ch">
 		<div>
-			<small class="k">Расходы</small>
-			<h2 id="ch">Расходы сверх цены: около 3–4 %</h2>
-			<p class="lead">Ставки меняются, поэтому точную сумму по вашему объекту назовём до задатка.</p>
-			<a class="more-link" href="/kak-kupit">Как проходит покупка по шагам →</a>
+			<small class="k">{T.costK}</small>
+			<h2 id="ch">{T.costH}</h2>
+			<p class="lead">{T.costLead}</p>
+			<a class="more-link" href={L('/kak-kupit')}>{T.costLink}</a>
 		</div>
 		<dl class="costs">
 			{#each costs as [k, v, note]}
@@ -221,25 +460,25 @@
 	</section>
 
 	<section class="blk" aria-labelledby="wh">
-		<small class="k">Почему мы</small>
-		<h2 id="wh">Покупку ведёт одна команда</h2>
+		<small class="k">{T.whyK}</small>
+		<h2 id="wh">{T.whyH}</h2>
 		<ul class="why">
 			{#if data.preview}
-				<li><b class="ph">⟦N⟧ лет</b><span>работаем на побережье</span></li>
-				<li><b class="ph">⟦N⟧</b><span>закрытых сделок</span></li>
+				<li><b class="ph">⟦N⟧ {T.years}</b><span>{T.yearsT}</span></li>
+				<li><b class="ph">⟦N⟧</b><span>{T.dealsT}</span></li>
 			{/if}
-			<li><b>RU · UA · BG · EN</b><span>сопровождаем и переводим документы</span></li>
-			<li><b>По карте</b><span>меряем расстояние до моря у каждого объекта, на глаз не округляем</span></li>
+			<li><b>RU · UA · BG · EN</b><span>{T.langsT}</span></li>
+			<li><b>{T.mapB}</b><span>{T.mapT}</span></li>
 		</ul>
 	</section>
 
 	<section class="blk two" aria-labelledby="fh">
 		<div>
-			<small class="k">Вопросы</small>
-			<h2 id="fh">Частые вопросы</h2>
+			<small class="k">{T.faqK}</small>
+			<h2 id="fh">{T.faqH}</h2>
 		</div>
 		<div class="faq">
-			{#each faq as [q, a]}
+			{#each T.faq as [q, a]}
 				<details><summary>{q}</summary><p>{a}</p></details>
 			{/each}
 		</div>
@@ -247,10 +486,10 @@
 
 	<section id="zayavka" class="blk two final" aria-labelledby="zh">
 		<div>
-			<small class="k">Заявка</small>
-			<h2 id="zh">Расскажите, что ищете</h2>
-			<p class="lead">Хватит имени и телефона. Перезвоним или напишем в WhatsApp или Telegram, как вам удобнее.</p>
-			<p class="now"><i class:open></i>В Болгарии сейчас {nowBg} · {open ? 'мы на связи' : 'ответим утром, с 9:00'}</p>
+			<small class="k">{T.leadK}</small>
+			<h2 id="zh">{T.leadH}</h2>
+			<p class="lead">{T.leadP}</p>
+			<p class="now"><i class:open></i>{T.nowBg} {nowBg} · {open ? T.open : T.closed}</p>
 			<ul class="contacts">
 				{#each CONTACTS.phones as c}<li><a href="tel:{c.tel}">{c.text}</a></li>{/each}
 				<li><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
@@ -274,51 +513,51 @@
 			</g>
 		</svg>
 		<b class="clock">{lerpTime('06:10', '13:00', i0)}</b>
-		<span>Солнце встаёт прямо из моря: на востоке здесь только вода</span>
+		<span>{T.sunrise}</span>
 	</div>
 	<div class="it ruler" style:opacity={bell(i1)} style:--t={i1}>
 		<div class="scale">
-			{#each [['0', 0], ['100 м', 0.1], ['250 м', 0.25], ['500 м', 0.5], ['1 км', 1]] as [l, x]}
+			{#each [['0', 0], [f.dist(100), 0.1], [f.dist(250), 0.25], [f.dist(500), 0.5], [f.dist(1000), 1]] as [l, x]}
 				<i style:left="{x * 100}%" class:hit={i1 * 1.6 - 0.25 > x} class:minor={x === 0.1}><em>{l}</em></i>
 			{/each}
 			<s style:scale="{Math.min(1, Math.max(0, i1 * 1.6 - 0.25))} 1"></s>
 		</div>
 		<b class="clock">{lerpTime('13:00', '19:40', i1)}</b>
-		<span>Метры до воды считаем по реальной береговой линии</span>
+		<span>{T.ruler}</span>
 	</div>
 	<div class="it lights" style:opacity={bell(i2)} style:--t={i2}>
 		<div class="counts">
-			<p><b>{Math.round(66688 * Math.min(1, i2 * 1.7)).toLocaleString('ru-RU')}</b><span>домов на макете</span></p>
-			<p><b>{Math.round(2600 * Math.min(1, Math.max(0, i2 * 1.7 - 0.15))).toLocaleString('ru-RU')}</b><span>огней на дорогах</span></p>
-			<p><b>4</b><span>маяка зажигаются</span></p>
+			<p><b>{f.num(Math.round(66688 * Math.min(1, i2 * 1.7)))}</b><span>{T.houses}</span></p>
+			<p><b>{f.num(Math.round(2600 * Math.min(1, Math.max(0, i2 * 1.7 - 0.15))))}</b><span>{T.roadLights}</span></p>
+			<p><b>4</b><span>{T.lighthouses}</span></p>
 		</div>
 		<b class="clock">{lerpTime('19:40', '23:30', i2)}</b>
-		<span>Побережье включает огни</span>
+		<span>{T.lightsOn}</span>
 	</div>
 </div>
 
-<nav class="day" class:on={stage.phase === 'over' && stage.webgl && !stage.explore && past < 0.3} aria-label="Время суток на макете">
+<nav class="day" class:on={stage.phase === 'over' && stage.webgl && !stage.explore && past < 0.3} aria-label={T.dayAria}>
 	{#each DAY as d, i}
-		<button class:act={i === active} aria-pressed={i === active} aria-label="{d.name}, {d.time}" onclick={() => jump(d.at)}>
-			<i></i><span>{d.name}</span><b>{d.time}</b>
+		<button class:act={i === active} aria-pressed={i === active} aria-label="{T.day[i]}, {d.time}" onclick={() => jump(d.at)}>
+			<i></i><span>{T.day[i]}</span><b>{d.time}</b>
 		</button>
 	{/each}
 </nav>
 
 <section class="index" class:on={listOn} style:--inter={interAmt} class:away={scrolled > 0.08 && !stage.explore} class:gone={past > 0.05} class:aside={stage.explore && !listOpen} id="objects" aria-labelledby="objh" data-avoid={listOn && scrolled <= 0.08 ? "" : undefined}>
-	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? 'Скрыть' : 'Объекты'}</button>{/if}
-	<h2 id="objh">Объекты на карте</h2>
+	{#if stage.explore}<button class="tab" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>{listOpen ? T.hide : T.objects}</button>{/if}
+	<h2 id="objh">{T.mapH}</h2>
 	<ol>
 		{#each listed as p (p.slug)}
 			<li>
-				<a href="/objects/{p.slug}">
-					<span class="t">{p.title}{#if p.demo}{" (демо)"}{/if}</span>
-					<em>{formatDistance(p.sea.meters)} до моря</em>
+				<a href={L(`/objects/${p.slug}`)}>
+					<span class="t">{localProp(p, lang()).title}{#if p.demo}{T.demoP}{/if}</span>
+					<em>{f.dist(p.sea.meters)} {T.toSea}</em>
 				</a>
 			</li>
 		{/each}
 	</ol>
-	<p class="note">Цены и площади взяты из документов, расстояния до моря посчитаны по карте.</p>
+	<p class="note">{T.note}</p>
 </section>
 
 <style>

@@ -14,6 +14,10 @@
 	let { data, children } = $props();
 	let y = $state(0);
 	let langsOpen = $state(false);
+	// <html lang> is set on the server for the first page; keep it right after client-side language switches
+	$effect(() => {
+		document.documentElement.lang = lang();
+	});
 	// printable cards (/objects/<slug>/kartochka): page only, no 3D stage / header / banner
 	const bare = $derived(page.url.pathname.endsWith('/kartochka'));
 	const T = $derived(

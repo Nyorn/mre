@@ -1,9 +1,32 @@
 <script>
 	// Isometric apartment scheme: rooms as soft tiles, hover/tap shows that room's photos.
 	import { trackOnce } from '#lib/track.js';
+	import { path, pick } from '#lib/i18n/index.svelte.js';
+	// room names/notes arrive already localized (the page passes localProp(p).plan)
+	const DICT = {
+		ru: {
+			aria: 'Схема квартиры',
+			photo: 'Фото',
+			hint: 'Наведите курсор на комнату, чтобы увидеть её фото.',
+			concept: 'Концепт-схема по фото и описанию, не обмерный план. Пропорции условные.'
+		},
+		en: {
+			aria: 'Apartment layout',
+			photo: 'Photo',
+			hint: 'Point at a room to see its photos.',
+			concept: 'A concept layout based on the photos and description, not a measured plan. Proportions are approximate.'
+		},
+		bg: {
+			aria: 'Схема на апартамента',
+			photo: 'Снимка',
+			hint: 'Посочете стая, за да видите снимките ѝ.',
+			concept: 'Концептуална схема по снимките и описанието, а не заснет план. Пропорциите са условни.'
+		}
+	};
+	const T = $derived(pick(DICT));
 	let { plan, photos = [], onOpen = () => {} } = $props();
 	$effect(() => {
-		if (act) trackOnce('plan_use', { object: location.pathname.split('/')[2] || '' });
+		if (act) trackOnce('plan_use', { object: path().split('/')[2] || '' });
 	});
 	let act = $state(null);
 	const R = $derived(plan.rooms);
@@ -16,7 +39,7 @@
 
 <div class="fp">
 	<div class="stage3d">
-		<svg viewBox="{box.x - 0.4} {box.y - 0.4} {box.w + 0.8} {box.h + 0.8}" class="iso" aria-label="Схема квартиры">
+		<svg viewBox="{box.x - 0.4} {box.y - 0.4} {box.w + 0.8} {box.h + 0.8}" class="iso" aria-label={T.aria}>
 			{#each R as r (r.id)}
 				<g
 					class="room"
@@ -43,14 +66,14 @@
 			<div class="thumbs">
 				{#each room.photos ?? [] as i}
 					{#if photos[i]}
-						<button onclick={() => onOpen(i)} aria-label="Фото: {room.name}"><img src={photos[i].thumb} alt={room.name} loading="lazy" /></button>
+						<button onclick={() => onOpen(i)} aria-label="{T.photo}: {room.name}"><img src={photos[i].thumb} alt={room.name} loading="lazy" /></button>
 					{/if}
 				{/each}
 			</div>
 		{:else}
-			<p class="rnote">Наведите на комнату, чтобы увидеть её фото.</p>
+			<p class="rnote">{T.hint}</p>
 		{/if}
-		{#if plan.concept}<p class="concept">Концепт-схема по фото и описанию, не обмерный план. Пропорции условные.</p>{/if}
+		{#if plan.concept}<p class="concept">{T.concept}</p>{/if}
 	</div>
 </div>
 

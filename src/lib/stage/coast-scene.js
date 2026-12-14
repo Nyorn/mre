@@ -8,6 +8,8 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { projection } from '#lib/geo/math.js';
 import { PLACES, LIGHTHOUSES } from '#lib/geo/places.js';
+import { placeName } from '#lib/i18n/places.js';
+import { fmt } from '#lib/i18n/lang.js';
 
 const EX = 4.0; // vertical relief exaggeration
 const HBm = 1.25 / 1000; // building metres -> world (slightly exaggerated)
@@ -109,7 +111,7 @@ vec3 fogged(vec3 c, vec3 wpos, float k){
 }
 `;
 
-export async function createCoastScene({ canvas, properties, reduce = false, mobile = false, onFrame, onPhase, onVeil = () => {}, onInteract, onProgress = () => {} }) {
+export async function createCoastScene({ canvas, properties, lang = 'ru', reduce = false, mobile = false, onFrame, onPhase, onVeil = () => {}, onInteract, onProgress = () => {} }) {
 	// geo.json is revalidated every load; its version stamp busts the long-cached images
 	// give the browser the main thread between build stages: many short tasks instead of one multi-second freeze
 	let __yt = performance.now();
@@ -1663,6 +1665,18 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			if (poly[i].z > z !== poly[j].z > z && x < ((poly[j].x - poly[i].x) * (z - poly[i].z)) / (poly[j].z - poly[i].z) + poly[i].x) c = !c;
 		return c;
 	};
+	// object context labels (DOM, drawn by Stage): text per language, re-made by api.setLang
+	const CTX_T = {
+		ru: { beach: (n) => `Пляж · ${n} мин пешком`, straight: (d) => `${d} м по прямой` },
+		en: { beach: (n) => `Beach · ${n} min walk`, straight: (d) => `${d} m as the crow flies` },
+		bg: { beach: (n) => `Плаж · ${n} мин пеша`, straight: (d) => `${d} м по права линия` }
+	};
+	let LANG = CTX_T[lang] ? lang : 'ru';
+	const kmDist = (w, lg) => `${fmt(lg).num(w / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${fmt(lg).km}`;
+	const walkDist = (w, lg) => (w < 1000 ? `${Math.round(w / 10) * 10} ${fmt(lg).m}` : kmDist(w, lg));
+	const relabel = () => {
+		for (const mk of marks) for (const l of mk.ctx?.labels ?? []) if (l.make) Object.assign(l, l.make(LANG));
+	};
 	for (const m of marks) {
 		const c = m.p.ctx;
 		if (!c) continue;
@@ -1683,13 +1697,13 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 			walk.material.uniforms.uFlow.value = 1;
 			grp.add(walk);
 			m.ctx.walk = walk;
-			m.ctx.labels.push({ kind: 'beach', text: `Пляж · ${c.beach.min} мин пешком`, sub: `${c.beach.straight} м по прямой`, pos: wpt(c.beach.at[0], c.beach.at[1], 0.05) });
+			m.ctx.labels.push({ kind: 'beach', make: (lg) => ({ text: CTX_T[lg].beach(c.beach.min), sub: CTX_T[lg].straight(c.beach.straight) }), pos: wpt(c.beach.at[0], c.beach.at[1], 0.05) });
 		}
 		for (const q of c.pois || []) {
 			if (q.kind === 'Ресторан') continue; // the resort has its own; OSM doesn't map them
-			m.ctx.labels.push({ kind: 'poi', text: q.kind, sub: q.walk < 1000 ? `${Math.round(q.walk / 10) * 10} м · ${q.min} мин` : `${(q.walk / 1000).toFixed(1)} км · ${q.min} мин`, pos: wpt(q.at[0], q.at[1], 0.03) });
+			m.ctx.labels.push({ kind: 'poi', make: (lg) => ({ text: placeName(q.kind, lg), sub: `${walkDist(q.walk, lg)} · ${q.min} ${fmt(lg).min}` }), pos: wpt(q.at[0], q.at[1], 0.03) });
 		}
-		if (c.centre) m.ctx.labels.push({ kind: 'poi', text: 'Центр Обзора', sub: `${(c.centre.walk / 1000).toFixed(1)} км · ${c.centre.min} мин`, pos: wpt(c.centre.at[0], c.centre.at[1], 0.03) });
+		if (c.centre) m.ctx.labels.push({ kind: 'poi', make: (lg) => ({ text: placeName(c.centre.name || 'Центр Обзора', lg), sub: `${kmDist(c.centre.walk, lg)} · ${c.centre.min} ${fmt(lg).min}` }), pos: wpt(c.centre.at[0], c.centre.at[1], 0.03) });
 		// sunrise direction from the complex out over the sea (June → December fan), drawn on the water
 		if (c.sun?.length) {
 			const fan = new THREE.Group();
@@ -2627,7 +2641,13 @@ export async function createCoastScene({ canvas, properties, reduce = false, mob
 		return DAY_KEYS.at(-1).slice(1);
 	}
 
+	relabel();
 	const api = {
+		setLang(lg) {
+			if (!CTX_T[lg] || lg === LANG) return;
+			LANG = lg;
+			relabel();
+		},
 		zoom(f) {
 			if (phase !== 'over') return;
 			ctrl.dist *= f;
