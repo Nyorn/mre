@@ -1,0 +1,70 @@
+{
+ "photos": [
+  {
+   "src": "/objects/demo-sveti-vlas/00.webp",
+   "thumb": "/objects/demo-sveti-vlas/00-s.webp",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/01.webp",
+   "thumb": "/objects/demo-sveti-vlas/01-s.webp",
+   "w": 1600,
+   "h": 1067
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/02.webp",
+   "thumb": "/objects/demo-sveti-vlas/02-s.webp",
+   "w": 1600,
+   "h": 1067
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/03.webp",
+   "thumb": "/objects/demo-sveti-vlas/03-s.webp",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/04.webp",
+   "thumb": "/objects/demo-sveti-vlas/04-s.webp",
+   "w": 1600,
+   "h": 1067
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/05.webp",
+   "thumb": "/objects/demo-sveti-vlas/05-s.webp",
+   "w": 1600,
+   "h": 1067
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/06.webp",
+   "thumb": "/objects/demo-sveti-vlas/06-s.webp",
+   "w": 1280,
+   "h": 1600
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/07.webp",
+   "thumb": "/objects/demo-sveti-vlas/07-s.webp",
+   "w": 1280,
+   "h": 1600
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/08.webp",
+   "thumb": "/objects/demo-sveti-vlas/08-s.webp",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/09.webp",
+   "thumb": "/objects/demo-sveti-vlas/09-s.webp",
+   "w": 1600,
+   "h": 900
+  },
+  {
+   "src": "/objects/demo-sveti-vlas/10.webp",
+   "thumb": "/objects/demo-sveti-vlas/10-s.webp",
+   "w": 1600,
+   "h": 900
+  }
+ ]
+}

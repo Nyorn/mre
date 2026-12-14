@@ -1,0 +1,121 @@
+{
+ "photos": [
+  {
+   "src": "/objects/apartament-galeriya-obzor/00.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/00-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/01.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/01-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/02.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/02-s.webp",
+   "w": 1147,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/03.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/03-s.webp",
+   "w": 1439,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/04.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/04-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/05.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/05-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/06.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/06-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/07.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/07-s.webp",
+   "w": 1323,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/08.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/08-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/09.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/09-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/10.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/10-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/11.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/11-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/12.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/12-s.webp",
+   "w": 1405,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/13.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/13-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/14.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/14-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/15.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/15-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/16.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/16-s.webp",
+   "w": 1200,
+   "h": 1600
+  },
+  {
+   "src": "/objects/apartament-galeriya-obzor/17.webp",
+   "thumb": "/objects/apartament-galeriya-obzor/17-s.webp",
+   "w": 1200,
+   "h": 1600
+  }
+ ],
+ "tour": {
+  "src": "/objects/apartament-galeriya-obzor/tour.mp4",
+  "poster": "/objects/apartament-galeriya-obzor/tour.jpg",
+  "dur": 82
+ },
+ "view": {
+  "src": "/objects/apartament-galeriya-obzor/view.mp4",
+  "poster": "/objects/apartament-galeriya-obzor/view.jpg"
+ }
+}
