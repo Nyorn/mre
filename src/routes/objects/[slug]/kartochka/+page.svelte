@@ -164,7 +164,7 @@
 				<p>3D-модель, вид с террасы, маршрут до моря и все фото доступны по QR-коду или на <b>{data.url.replace('https://', '')}</b></p>
 				<ul class="tel">
 					{#each CONTACTS.phones as c}<li>{c.text}<small>{c.label}</small></li>{/each}
-					<li>{CONTACTS.email}<small>Почта · пишите также в WhatsApp и Telegram</small></li>
+					{#if CONTACTS.email}<li>{CONTACTS.email}<small>Почта · пишите также в WhatsApp и Telegram</small></li>{/if}
 				</ul>
 				<p class="fine">Для покупателя без комиссии. Проверяем документы и сопровождаем сделку до получения ключей.</p>
 			</div>

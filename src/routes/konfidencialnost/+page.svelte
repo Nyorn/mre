@@ -1,9 +1,11 @@
 <script>
 	import { stage } from '#lib/stage/state.svelte.js';
 	import { reopenConsent, consent } from '#lib/consent.svelte.js';
-	import { CONTACTS } from '#lib/contacts.js';
+	import { CONTACTS, waLink } from '#lib/contacts.js';
 	import { pick } from '#lib/i18n/index.svelte.js';
 	let { data } = $props();
+	// while the mailbox is off (CONTACTS.email = null) data requests go to WhatsApp: «email» → «message us on»
+	const viaWa = (s) => s.replace(/\bemail$/, 'message us on').replace(/\bEmail$/, 'Message us on');
 	$effect(() => {
 		stage.dim = 0.86;
 	});
@@ -169,8 +171,8 @@
 	<section>
 		<h2>{T.whoH}</h2>
 		<p>
-			Sea Estate{#if data.preview}{T.whoEntity}{/if}. {T.whoWrite}
-			<a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a>{#if !data.preview}{' '}{T.whoCall} {CONTACTS.phones[0].text}{/if}.
+			Sea Estate{#if data.preview}{T.whoEntity}{/if}. {CONTACTS.email ? T.whoWrite : viaWa(T.whoWrite)}
+			<a href={CONTACTS.email ? `mailto:${CONTACTS.email}` : waLink()}>{CONTACTS.email ?? `WhatsApp ${CONTACTS.phones[0].text}`}</a>{#if !data.preview && CONTACTS.email}{' '}{T.whoCall} {CONTACTS.phones[0].text}{/if}.
 		</p>
 	</section>
 
@@ -202,8 +204,8 @@
 	<section>
 		<h2>{T.rightsH}</h2>
 		<p>
-			{T.rightsA}
-			<a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a>{T.rightsB.startsWith(',') ? '' : ' '}{T.rightsB}
+			{CONTACTS.email ? T.rightsA : viaWa(T.rightsA)}
+			<a href={CONTACTS.email ? `mailto:${CONTACTS.email}` : waLink()}>{CONTACTS.email ?? `WhatsApp ${CONTACTS.phones[0].text}`}</a>{T.rightsB.startsWith(',') ? '' : ' '}{T.rightsB}
 			<a href="https://www.cpdp.bg" rel="noopener">cpdp.bg</a>{T.rightsC}
 		</p>
 	</section>

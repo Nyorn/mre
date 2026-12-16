@@ -62,7 +62,7 @@
 	<div class="form"><LeadForm subject="Страница контактов" /></div>
 	<ul class="contacts">
 		{#each CONTACTS.phones as c}<li><span>{phoneLabel(c, lang())}</span><a href="tel:{c.tel}">{c.text}</a></li>{/each}
-		<li><span>{T.mail}</span><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
+		{#if CONTACTS.email}<li><span>{T.mail}</span><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>{/if}
 	</ul>
 </article>
 <Viz name="terrace-evening" cls="side" alt={T.alt} w={1817} h={2272} caption={T.viz} />

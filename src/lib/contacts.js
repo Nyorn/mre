@@ -4,10 +4,9 @@
 export const CONTACTS = {
 	phones: [
 		{ label: 'Болгария', labels: { en: 'Bulgaria', bg: 'България' }, tel: '+359895340006', text: '+359 895 340 006' },
-		{ label: 'Болгария', labels: { en: 'Bulgaria', bg: 'България' }, tel: '+359877580966', text: '+359 877 580 966' },
-		{ label: 'Украина', labels: { en: 'Ukraine', bg: 'Украйна' }, tel: '+380930535525', text: '+38 093 053 55 25' }
 	],
-	email: 'sales@sea-estate.com',
+	/** null hides e-mail everywhere. sales@sea-estate.com is off until the Zoho mailbox gets forwarding (paid plan) */
+	email: null,
 	/** digits only, international format */
 	whatsapp: '359895340006',
 	/** '@username' or null; null falls back to the phone link t.me/+<number> */

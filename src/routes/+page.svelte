@@ -492,7 +492,7 @@
 			<p class="now"><i class:open></i>{T.nowBg} {nowBg} · {open ? T.open : T.closed}</p>
 			<ul class="contacts">
 				{#each CONTACTS.phones as c}<li><a href="tel:{c.tel}">{c.text}</a></li>{/each}
-				<li><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>
+				{#if CONTACTS.email}<li><a href="mailto:{CONTACTS.email}">{CONTACTS.email}</a></li>{/if}
 			</ul>
 		</div>
 		<div class="formbox"><LeadForm subject="Главная — подбор" /></div>
