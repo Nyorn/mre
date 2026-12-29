@@ -51,7 +51,7 @@ export const properties = [
 		rooms: 3,
 		year: 2008,
 		fee: 1000,
-		line: 'Две спальни, большая терраса с частичным видом на море и свой участок пляжа у комплекса.',
+		line: 'Две спальни, большая терраса с частичным видом на море и пляж в нескольких минутах пешком.',
 		description:
 			'Просторный апартамент в большом курортном комплексе Обзора. Продаётся со всей мебелью и техникой: можно сразу жить самому или сдавать. Владельцы и гости могут докупить пакет «всё включено».',
 		layout: [
@@ -60,10 +60,10 @@ export const properties = [
 			'Две спальни с выходом на большую террасу, частичный вид на море',
 			'Две ванные, в одной есть ванна'
 		],
-		complex: ['Свой участок пляжа с шезлонгами', '4 бассейна', 'Биопруд с деревянными мостками', '2 ресторана', 'Анимация', '2 магазина'],
+		complex: ['4 бассейна', 'Биопруд с деревянными мостками', '2 ресторана', 'Анимация', '2 магазина'],
 		features: ['Кирпичный дом', 'Лифт', 'Парковка', 'Интернет', 'Охрана и видеонаблюдение', 'Контроль доступа'],
 		mood: 0.12, // Sunrise: раннее утро, солнце уже над морем
-		highlights: ['Свой участок пляжа с шезлонгами', 'Готов к сдаче: продаётся с мебелью и техникой', 'Без комиссии для покупателя'],
+		highlights: ['Пляж в нескольких минутах пешком', 'Готов к сдаче: продаётся с мебелью и техникой', 'Без комиссии для покупателя'],
 		// КОНЦЕПТ-схема по фото и описанию, не обмерный план: заменить, когда владелец пришлёт план.
 		// x, y, w, h — метры; photos — индексы в media.photos.
 		plan: {
@@ -83,13 +83,13 @@ export const properties = [
 				title: 'Two-bedroom apartment at Sunrise',
 				type: 'Apartment',
 				floor: '3 of 7',
-				line: 'Two bedrooms, a large terrace with a partial sea view and the complex’s own section of beach.',
+				line: 'Two bedrooms, a large terrace with a partial sea view and the beach a few minutes’ walk away.',
 				description:
 					'A spacious apartment in a large resort complex in Obzor. It is sold with all the furniture and appliances, so you can move in yourself or let it straight away. Owners and guests can add an all-inclusive package.',
 				layout: ['Entrance hall', 'Living room with a fully equipped kitchen', 'Two bedrooms opening onto a large terrace, partial sea view', 'Two bathrooms, one with a bath'],
-				complex: ['Own section of beach with sun loungers', '4 swimming pools', 'Natural pond with wooden walkways', '2 restaurants', 'Entertainment programme', '2 shops'],
+				complex: ['4 swimming pools', 'Natural pond with wooden walkways', '2 restaurants', 'Entertainment programme', '2 shops'],
 				features: ['Brick building', 'Lift', 'Parking', 'Internet', 'Security and CCTV', 'Access control'],
-				highlights: ['Own section of beach with sun loungers', 'Ready to let: sold with furniture and appliances', 'No commission for the buyer'],
+				highlights: ['The beach is a few minutes’ walk away', 'Ready to let: sold with furniture and appliances', 'No commission for the buyer'],
 				rooms: {
 					terrace: { name: 'Terrace' },
 					bed1: { name: 'Bedroom', note: 'double bed, opens onto the terrace' },
@@ -105,13 +105,13 @@ export const properties = [
 				title: 'Тристаен апартамент в Sunrise',
 				type: 'Апартамент',
 				floor: '3 от 7',
-				line: 'Две спални, голяма тераса с частичен изглед към морето и собствен участък от плажа към комплекса.',
+				line: 'Две спални, голяма тераса с частичен изглед към морето и плаж на няколко минути пеша.',
 				description:
 					'Просторен апартамент в голям курортен комплекс в Обзор. Продава се с всички мебели и техника: можете веднага да живеете в него или да го отдавате под наем. Собствениците и гостите могат да закупят допълнително пакет „всичко включено“.',
 				layout: ['Входно антре', 'Дневна с напълно оборудвана кухня', 'Две спални с излаз на голяма тераса, частичен изглед към морето', 'Две бани, едната с вана'],
-				complex: ['Собствен участък от плажа с шезлонги', '4 басейна', 'Биоезеро с дървени мостчета', '2 ресторанта', 'Анимация', '2 магазина'],
+				complex: ['4 басейна', 'Биоезеро с дървени мостчета', '2 ресторанта', 'Анимация', '2 магазина'],
 				features: ['Тухлена сграда', 'Асансьор', 'Паркинг', 'Интернет', 'Охрана и видеонаблюдение', 'Контрол на достъпа'],
-				highlights: ['Собствен участък от плажа с шезлонги', 'Готов за отдаване: продава се с мебели и техника', 'Без комисиона за купувача'],
+				highlights: ['Плажът е на няколко минути пеша', 'Готов за отдаване: продава се с мебели и техника', 'Без комисиона за купувача'],
 				rooms: {
 					terrace: { name: 'Тераса' },
 					bed1: { name: 'Спалня', note: 'двойно легло, излаз на терасата' },
