@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { holdStage } from '#lib/stage/state.svelte.js';
 	import LeadForm from '#lib/LeadForm.svelte';
+	import VideoCall from '#lib/VideoCall.svelte';
 	import SiteFooter from '#lib/SiteFooter.svelte';
 	import { CONTACTS, waLink, tgLink } from '#lib/contacts.js';
 	import { buyCosts } from '#lib/data/costs.js';
@@ -49,6 +50,25 @@
 			perYear: (v) => `${v} в год`,
 			commission: 'Наша комиссия',
 			open: 'Открыть квартиру',
+			cmpH: 'Сравните квартиры',
+			cmpAria: 'Сравнение квартир',
+			cmpOther: 'другая квартира',
+			cmpAsk: 'уточняем',
+			cPrice: 'Цена',
+			cAll: 'С расходами на покупку',
+			cM2: 'Цена за м²',
+			cSea: 'До воды по прямой',
+			cWalk: 'Пешком до пляжа',
+			cArea: 'Площадь',
+			cBeds: 'Спальни',
+			cFloor: 'Этаж',
+			cYear: 'Год постройки',
+			cFee: 'Содержание в год',
+			vidH: 'Покажем квартиру по видео',
+			vidP: 'Пройдём по комнатам, выйдем на террасу и во двор. Попросите открыть шкафы, включить воду или показать дорогу к пляжу.',
+			jouH: 'Прочитайте до покупки',
+			jouAll: 'Все статьи',
+			jouMin: (n) => `${n} мин`,
 			yearH: 'Когда здесь можно купаться',
 			monthLine: (m, air, sun) => `${m}: воздух днём ${air}°, солнце ${sun} ч в день`,
 			barsAria: 'Температура моря по месяцам',
@@ -130,6 +150,22 @@
 			perYear: (v) => `${v} a year`,
 			commission: 'Our commission',
 			open: 'View the apartment',
+			cmpH: 'Compare the apartments',
+			cmpAria: 'Apartment comparison',
+			cmpOther: 'another apartment',
+			cmpAsk: 'to be confirmed',
+			cPrice: 'Price',
+			cAll: 'With buying costs',
+			cM2: 'Price per m²',
+			cSea: 'To the water, straight line',
+			cWalk: 'Walk to the beach',
+			cArea: 'Area',
+			cBeds: 'Bedrooms',
+			cFloor: 'Floor',
+			cYear: 'Year built',
+			cFee: 'Maintenance per year',
+			vidH: 'See the apartment on video',
+			vidP: 'We’ll walk through the rooms, out to the terrace and into the grounds. Ask us to open the wardrobes, run the water or show the way to the beach.',
 			yearH: 'When you can swim here',
 			monthLine: (m, air, sun) => `${m}: ${air}° by day, ${sun} h of sun`,
 			barsAria: 'Sea temperature by month',
@@ -211,6 +247,22 @@
 			perYear: (v) => `${v} на година`,
 			commission: 'Нашата комисиона',
 			open: 'Вижте апартамента',
+			cmpH: 'Сравнете апартаментите',
+			cmpAria: 'Сравнение на апартаментите',
+			cmpOther: 'друг апартамент',
+			cmpAsk: 'уточняваме',
+			cPrice: 'Цена',
+			cAll: 'С разходите за покупката',
+			cM2: 'Цена на м²',
+			cSea: 'До водата по права линия',
+			cWalk: 'Пеша до плажа',
+			cArea: 'Площ',
+			cBeds: 'Спални',
+			cFloor: 'Етаж',
+			cYear: 'Година на строеж',
+			cFee: 'Поддръжка на година',
+			vidH: 'Ще ви покажем апартамента по видео',
+			vidP: 'Ще минем през стаите, ще излезем на терасата и в двора. Помолете ни да отворим гардеробите, да пуснем водата или да покажем пътя до плажа.',
 			yearH: 'Кога тук може да се къпете',
 			monthLine: (m, air, sun) => `${m}: въздух през деня ${air}°, слънце ${sun} ч на ден`,
 			barsAria: 'Температура на морето по месеци',
@@ -291,6 +343,25 @@
 	const ticks = $derived(Array.from({ length: max / step }, (_, i) => (i + 1) * step));
 	const show = (v) => (unit === 'm' ? f.dist(v) : `${v} ${f.min}`);
 	const lowest = (s) => Math.min(...s.items.filter((p) => p.price).map((p) => p.price));
+
+	// comparison: short names, the area tells apart two apartments in one complex
+	const short = (p) => {
+		const n = p.complexName ?? p.title;
+		return list.filter((q) => q.complexName === p.complexName).length < 2 ? n : `${n}, ${p.area ? `${p.area}\u00a0${f.m}²` : T.cmpOther}`;
+	};
+	const cmp = $derived([
+		[T.cPrice, (p) => p.price && f.eur(p.price)],
+		[T.cAll, (p) => p.price && total(p)],
+		[T.cM2, (p) => p.price && p.area && f.eur(Math.round(p.price / p.area))],
+		[T.cSea, (p) => f.dist(p.sea.meters)],
+		[T.cWalk, (p) => p.ctx?.beach && `${p.ctx.beach.min} ${f.min}`],
+		[T.cArea, (p) => p.area && `${p.area} ${f.m}²`],
+		[T.cBeds, (p) => p.rooms && p.rooms - 1],
+		[T.cFloor, (p) => p.floor],
+		[T.cYear, (p) => p.year],
+		[T.cFee, (p) => p.fee && f.eur(p.fee)]
+	]);
+	const videoItems = $derived(list.map((p, i) => ({ slug: p.slug, label: short(p), title: p.title, ru: raw[i].title })));
 
 	const climate = $derived(raw[0]?.ctx?.climate ?? []);
 	let month = $state(8);
@@ -428,6 +499,20 @@
 		</div>
 	</section>
 
+	{#if list.length > 1}
+		<section aria-labelledby="ch">
+			<h2 id="ch">{T.cmpH}</h2>
+			<table class="cmp" aria-label={T.cmpAria} style:--n={list.length}>
+				<thead><tr><td></td>{#each list as p (p.slug)}<th scope="col"><a href={L(`/objects/${p.slug}`)}>{short(p)}</a></th>{/each}</tr></thead>
+				<tbody>
+					{#each cmp as [name, val]}
+						<tr><th scope="row">{name}</th>{#each list as p (p.slug)}{@const v = val(p)}<td class:na={!v}>{v || T.cmpAsk}</td>{/each}</tr>
+					{/each}
+				</tbody>
+			</table>
+		</section>
+	{/if}
+
 	{#if climate.length}
 		<section class="year" aria-labelledby="yh">
 			<div>
@@ -459,6 +544,11 @@
 		</div>
 	</section>
 
+	<section class="video" id="video" aria-labelledby="vh">
+		<div><h2 id="vh">{T.vidH}</h2><p>{T.vidP}</p></div>
+		<VideoCall items={videoItems} />
+	</section>
+
 	<section id="uslugi" aria-labelledby="dh">
 		<h2 id="dh">{T.dealH}</h2>
 		<table class="deal">
@@ -471,6 +561,23 @@
 		</table>
 		<a class="more" href={L('/kak-kupit')}>{T.dealLink}</a>
 	</section>
+
+	{#if lang() === 'ru' && data.articles?.length}
+		<section aria-labelledby="jh">
+			<h2 id="jh">{T.jouH}</h2>
+			<ul class="jou">
+				{#each data.articles as a (a.slug)}
+					<li>
+						<a href="/zhurnal/{a.slug}">
+							{#if a.cover}<img src="/viz/{a.cover}-960.webp" alt="" loading="lazy" decoding="async" />{/if}
+							<span><b>{a.title}</b>{a.lead}<i>{T.jouMin(a.mins)}</i></span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+			{#if data.articles.length > 1}<a class="more" href="/zhurnal">{T.jouAll}</a>{/if}
+		</section>
+	{/if}
 
 	<section class="faq" aria-labelledby="fh">
 		<h2 id="fh">{T.faqH}</h2>
@@ -871,6 +978,97 @@
 		text-align: right;
 	}
 
+	/* comparison */
+	.cmp {
+		width: 100%;
+		border-collapse: collapse;
+		table-layout: fixed;
+		margin-top: 36px;
+		font-variant-numeric: tabular-nums;
+	}
+	.cmp th,
+	.cmp td {
+		text-align: left;
+		vertical-align: top;
+		padding: 13px 20px 13px 0;
+		border-bottom: 1px solid var(--line);
+	}
+	.cmp thead th {
+		font-weight: 600;
+		font-size: 19px;
+		line-height: 1.25;
+	}
+	.cmp thead a {
+		display: inline-block;
+		text-underline-offset: 5px;
+		text-decoration-color: var(--sea);
+	}
+	.cmp tbody th {
+		font-weight: 400;
+		color: var(--muted);
+	}
+	.cmp tbody tr:first-child td {
+		font-weight: 600;
+	}
+	.cmp td.na {
+		color: #5d747c;
+		font-weight: 400 !important;
+	}
+
+	/* video viewing */
+	.video {
+		display: grid;
+		grid-template-columns: 1fr 1.3fr;
+		gap: clamp(28px, 5vw, 80px);
+		align-items: start;
+	}
+	.video > div > p {
+		margin-top: 22px;
+		color: var(--muted);
+		max-width: 42ch;
+	}
+
+	/* journal */
+	.jou {
+		list-style: none;
+		margin-top: 32px;
+		border-top: 1px solid var(--line);
+	}
+	.jou li {
+		border-bottom: 1px solid var(--line);
+	}
+	.jou a {
+		display: grid;
+		grid-template-columns: 220px minmax(0, 70ch);
+		gap: 28px;
+		align-items: center;
+		padding: 18px 0;
+		text-decoration: none;
+	}
+	.jou img {
+		height: 138px;
+	}
+	.jou span {
+		color: var(--muted);
+	}
+	.jou b {
+		display: block;
+		margin-bottom: 6px;
+		color: var(--ink);
+		font-weight: 600;
+		font-size: 21px;
+		line-height: 1.25;
+	}
+	.jou a:hover b {
+		color: var(--sea);
+	}
+	.jou i {
+		display: block;
+		margin-top: 6px;
+		font-style: normal;
+		font-size: 15px;
+	}
+
 	/* sea by month */
 	.year {
 		display: grid;
@@ -1218,6 +1416,7 @@
 		}
 		.home,
 		.pair,
+		.video,
 		.year,
 		.faq,
 		.ask {
@@ -1259,6 +1458,46 @@
 		.deal td::before {
 			content: attr(data-l) ': ';
 			color: var(--muted);
+		}
+		.cmp tr {
+			display: grid;
+			grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+			border-bottom: 1px solid var(--line);
+			padding: 10px 0;
+		}
+		.cmp th,
+		.cmp td {
+			border: 0;
+			padding: 0 8px 0 0;
+			font-size: 16px;
+		}
+		.cmp thead td {
+			display: none;
+		}
+		.cmp thead th {
+			font-size: 15.5px;
+		}
+		.cmp thead tr {
+			position: sticky;
+			top: 56px;
+			z-index: 1;
+			background: var(--paper);
+		}
+		.cmp tbody th {
+			grid-column: 1/-1;
+			font-size: 14px;
+		}
+		.jou a {
+			grid-template-columns: 96px 1fr;
+			gap: 16px;
+			align-items: start;
+			font-size: 15px;
+		}
+		.jou img {
+			height: 96px;
+		}
+		.jou b {
+			font-size: 18px;
 		}
 		.dock {
 			display: grid;

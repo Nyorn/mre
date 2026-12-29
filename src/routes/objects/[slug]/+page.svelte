@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { stage, sceneRef } from '#lib/stage/state.svelte.js';
 	import LeadForm from '#lib/LeadForm.svelte';
+	import VideoCall from '#lib/VideoCall.svelte';
 	import Messengers from '#lib/Messengers.svelte';
 	import FloorPlan from '#lib/FloorPlan.svelte';
 	import BuyCosts from '#lib/BuyCosts.svelte';
@@ -700,6 +701,11 @@
 				<li>{T.check3}</li>
 			</ul>
 			<a class="link-quiet" href={L('/kak-kupit')}>{T.howTo}</a>
+		</section>
+
+		<section class="block" id="video">
+			<h2>{pick({ ru: 'Показ по видео', en: 'Video viewing', bg: 'Оглед по видео' })}</h2>
+			<VideoCall where="object" items={[{ slug: p.slug, label: lp.title, title: lp.title, ru: p.title }]} />
 		</section>
 
 		<section class="block" id="lead">

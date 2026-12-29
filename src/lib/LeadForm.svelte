@@ -5,8 +5,9 @@
 	import { track, trackOnce } from '#lib/track.js';
 	import { lang, L, pick } from '#lib/i18n/index.svelte.js';
 	/** preset: values for groups chosen outside the form (Russian, as in GROUPS); alt: show the messenger row */
+	/** slot: requested time of a video viewing, Russian text for the managers */
 	/** ask: which chip groups to show — purpose, budget, visit. subject goes to the managers' Telegram: keep it Russian */
-	let { subject = 'Общий вопрос', ask = ['purpose', 'budget'], waText = '', preset = {}, alt = true } = $props();
+	let { subject = 'Общий вопрос', ask = ['purpose', 'budget'], waText = '', preset = {}, alt = true, slot = '' } = $props();
 	let status = $state('idle'); // idle | sending | done | error
 	// chip values stay Russian (managers read them in Telegram); only the visible labels follow the page language
 	const GROUPS = {
@@ -96,6 +97,7 @@
 		<input type="hidden" name="form-name" value="lead" />
 		<input type="hidden" name="subject" value={subject} />
 		<input type="hidden" name="lang" value={lang()} />
+		<input type="hidden" name="slot" value={slot} />
 		<p class="visually-hidden"><label>{T.honey} <input name="company" tabindex="-1" autocomplete="off" /></label></p>
 		{#each Object.entries(GROUPS) as [name, values]}
 			{#if ask.includes(name)}

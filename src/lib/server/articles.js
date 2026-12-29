@@ -48,7 +48,7 @@ function render(md) {
 	};
 	let html = marked.parse(md, { renderer: r, gfm: true });
 	// research markers stay visible in drafts until a human checks them
-	html = html.replace(/\[проверить\]/g, '<mark class="chk" title="Ещё не подтверждено источником">проверить</mark>');
+	html = html.replace(/\[(проверить[^\]]*)\]/g, '<mark class="chk" title="Ещё не подтверждено источником">$1</mark>');
 	return { html, toc };
 }
 
@@ -70,7 +70,7 @@ const all = Object.entries(files)
 			updated: meta.updated || meta.date || null,
 			tags: Array.isArray(meta.tags) ? meta.tags : [],
 			order: +(meta.order || 99),
-			draft: /\[проверить\]/.test(body) || meta.draft === 'true',
+			draft: /\[проверить/.test(body) || meta.draft === 'true',
 			mins: Math.max(3, Math.round(n / 180)),
 			html,
 			toc
