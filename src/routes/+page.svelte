@@ -618,6 +618,13 @@
 	/* labels stay above the haze */
 	.scene svg {
 		z-index: 2;
+		pointer-events: none; /* covers the whole first screen: must not catch clicks */
+	}
+	/* narrow or tall desktop windows: the labels would run into the text and buttons */
+	@media (min-width: 821px) and (max-aspect-ratio: 3/2) {
+		.scene .wide {
+			display: none;
+		}
 	}
 	.scene .tall {
 		display: none;
@@ -655,7 +662,7 @@
 	}
 	.intro {
 		position: relative;
-		z-index: 2;
+		z-index: 3;
 		padding: 100px var(--g) 48px;
 		width: min(700px, 43vw);
 	}
