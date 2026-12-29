@@ -1,6 +1,7 @@
 <script>
 	import { reopenConsent } from '#lib/consent.svelte.js';
-	import { L, pick } from '#lib/i18n/index.svelte.js';
+	import { L, lang, pick } from '#lib/i18n/index.svelte.js';
+	import { page } from '$app/state';
 	const DICT = {
 		ru: {
 			copy: '© 2026 Sea Estate · Недвижимость у моря · Болгария',
@@ -30,6 +31,7 @@
 <footer class="foot">
 	<span>{T.copy}</span>
 	<nav aria-label={T.docs}>
+		{#if page.data.journal && lang() === 'ru'}<a href="/zhurnal">Журнал</a>{/if}
 		<a href={L('/konfidencialnost')}>{T.privacy}</a>
 		<button onclick={reopenConsent}>{T.cookies}</button>
 	</nav>

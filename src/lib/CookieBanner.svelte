@@ -2,7 +2,7 @@
 	import { consent, initConsent, choose } from '#lib/consent.svelte.js';
 	import { onMount } from 'svelte';
 	import { stage } from '#lib/stage/state.svelte.js';
-	import { L, pick } from '#lib/i18n/index.svelte.js';
+	import { L, path, pick } from '#lib/i18n/index.svelte.js';
 	const DICT = {
 		ru: {
 			aria: 'Настройки cookies',
@@ -31,7 +31,7 @@
 	// not over the loader / the 3D reveal: ask as the curtain lifts
 	let late = $state(false);
 	$effect(() => {
-		if (!stage.ready || late) return;
+		if ((!stage.ready && path() !== '/') || late) return; // the home page has no 3D to wait for
 		const t = setTimeout(() => (late = true), stage.webgl ? 900 : 300);
 		return () => clearTimeout(t);
 	});
@@ -59,7 +59,7 @@
 		display: grid;
 		gap: 14px;
 		padding: 18px 20px;
-		background: rgba(6, 19, 26, 0.94);
+		background: var(--bar, rgba(6, 19, 26, 0.94));
 		backdrop-filter: blur(10px);
 		border: 1px solid var(--line);
 		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);

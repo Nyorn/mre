@@ -8,6 +8,7 @@
  * @property {boolean} [hidden]  не показывать на карте, в списках и sitemap (noindex); только по прямой ссылке
  * @property {string} title
  * @property {string} place      город / курорт
+ * @property {string} [complexName] короткое имя комплекса для линейки на главной
  * @property {string} type
  * @property {number} lat
  * @property {number} lon
@@ -39,6 +40,7 @@ export const properties = [
 		// owner preview only (/objects/apartament-sunrise-obzor?pano=360): the real frame outpainted to 360° — a visualisation
 		panoConcept: { src: '/objects/apartament-sunrise-obzor/pano360-concept.jpg', srcM: '/objects/apartament-sunrise-obzor/pano360-concept-m.jpg', type: 'equirect', note: 'визуализация' },
 		title: 'Трёхкомнатный апартамент в Sunrise',
+		complexName: 'Sunrise',
 		place: 'Обзор',
 		type: 'Апартамент',
 		lat: 42.83763,
@@ -49,7 +51,7 @@ export const properties = [
 		rooms: 3,
 		year: 2008,
 		fee: 1000,
-		line: 'Две спальни, большая терраса с видом на море и свой участок пляжа у комплекса.',
+		line: 'Две спальни, большая терраса с частичным видом на море и свой участок пляжа у комплекса.',
 		description:
 			'Просторный апартамент в большом курортном комплексе Обзора. Продаётся со всей мебелью и техникой: можно сразу жить самому или сдавать. Владельцы и гости могут докупить пакет «всё включено».',
 		layout: [
@@ -81,7 +83,7 @@ export const properties = [
 				title: 'Two-bedroom apartment at Sunrise',
 				type: 'Apartment',
 				floor: '3 of 7',
-				line: 'Two bedrooms, a large terrace with a sea view and the complex’s own section of beach.',
+				line: 'Two bedrooms, a large terrace with a partial sea view and the complex’s own section of beach.',
 				description:
 					'A spacious apartment in a large resort complex in Obzor. It is sold with all the furniture and appliances, so you can move in yourself or let it straight away. Owners and guests can add an all-inclusive package.',
 				layout: ['Entrance hall', 'Living room with a fully equipped kitchen', 'Two bedrooms opening onto a large terrace, partial sea view', 'Two bathrooms, one with a bath'],
@@ -103,7 +105,7 @@ export const properties = [
 				title: 'Тристаен апартамент в Sunrise',
 				type: 'Апартамент',
 				floor: '3 от 7',
-				line: 'Две спални, голяма тераса с изглед към морето и собствен участък от плажа към комплекса.',
+				line: 'Две спални, голяма тераса с частичен изглед към морето и собствен участък от плажа към комплекса.',
 				description:
 					'Просторен апартамент в голям курортен комплекс в Обзор. Продава се с всички мебели и техника: можете веднага да живеете в него или да го отдавате под наем. Собствениците и гостите могат да закупят допълнително пакет „всичко включено“.',
 				layout: ['Входно антре', 'Дневна с напълно оборудвана кухня', 'Две спални с излаз на голяма тераса, частичен изглед към морето', 'Две бани, едната с вана'],
@@ -129,6 +131,7 @@ export const properties = [
 		slug: 'apartament-galeriya-obzor',
 		demo: false,
 		title: 'Двухкомнатный апартамент в «Галерии»',
+		complexName: '«Галерия»',
 		place: 'Обзор',
 		type: 'Апартамент',
 		lat: 42.813133,
@@ -170,6 +173,7 @@ export const properties = [
 		i18n: {
 			en: {
 				title: 'One-bedroom apartment in Galeria',
+				complexName: 'Galeria',
 				type: 'Apartment',
 				floor: '2 of 5',
 				line: 'A separate bedroom, a large terrace reached from both rooms and a quiet, green complex ten minutes from the centre.',
@@ -191,6 +195,7 @@ export const properties = [
 			},
 			bg: {
 				title: 'Двустаен апартамент в „Галерия“',
+				complexName: '„Галерия“',
 				type: 'Апартамент',
 				floor: '2 от 5',
 				line: 'Самостоятелна спалня, голяма тераса с излаз от двете стаи и тих зелен комплекс на десет минути от центъра.',
@@ -218,6 +223,7 @@ export const properties = [
 		slug: 'apartament-galeriya-2-obzor',
 		demo: false,
 		title: 'Двухкомнатный с солнечной террасой в «Галерии»',
+		complexName: '«Галерия»',
 		place: 'Обзор',
 		type: 'Апартамент',
 		lat: 42.813133,
@@ -260,6 +266,7 @@ export const properties = [
 		i18n: {
 			en: {
 				title: 'One-bedroom apartment with a sunny terrace in Galeria',
+				complexName: 'Galeria',
 				type: 'Apartment',
 				floor: '2nd floor',
 				line: 'A bright apartment with a separate bedroom and a large terrace that both rooms open onto. Fully furnished, ten minutes’ walk to the centre.',
@@ -281,6 +288,7 @@ export const properties = [
 			},
 			bg: {
 				title: 'Двустаен апартамент със слънчева тераса в „Галерия“',
+				complexName: '„Галерия“',
 				type: 'Апартамент',
 				floor: '2-ри етаж',
 				line: 'Светъл апартамент със самостоятелна спалня и голяма тераса, към която излизат двете стаи. Напълно обзаведен, на десет минути пеша от центъра.',
