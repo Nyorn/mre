@@ -4,8 +4,9 @@
 	import Messengers from '#lib/Messengers.svelte';
 	import { track, trackOnce } from '#lib/track.js';
 	import { lang, L, pick } from '#lib/i18n/index.svelte.js';
+	/** preset: values for groups chosen outside the form (Russian, as in GROUPS); alt: show the messenger row */
 	/** ask: which chip groups to show — purpose, budget, visit. subject goes to the managers' Telegram: keep it Russian */
-	let { subject = 'Общий вопрос', ask = ['purpose', 'budget'], waText = '' } = $props();
+	let { subject = 'Общий вопрос', ask = ['purpose', 'budget'], waText = '', preset = {}, alt = true } = $props();
 	let status = $state('idle'); // idle | sending | done | error
 	// chip values stay Russian (managers read them in Telegram); only the visible labels follow the page language
 	const GROUPS = {
@@ -107,7 +108,7 @@
 					</div>
 				</fieldset>
 			{:else}
-				<input type="hidden" {name} value="" />
+				<input type="hidden" {name} value={preset[name] ?? ''} />
 			{/if}
 		{/each}
 		<label>
@@ -132,10 +133,12 @@
 		{#if status === 'error'}<p class="err" role="alert">{T.err}</p>{/if}
 	</form>
 {/if}
-<div class="alt">
-	<span>{T.alt}</span>
-	<Messengers text={waText} where={subject} />
-</div>
+{#if alt}
+	<div class="alt">
+		<span>{T.alt}</span>
+		<Messengers text={waText} where={subject} />
+	</div>
+{/if}
 
 <style>
 	fieldset {

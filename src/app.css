@@ -121,3 +121,122 @@ img {
 		animation-duration: 0.01ms !important;
 	}
 }
+
+/* daylight 3D: dark ink on a pale haze instead of white text on a dark one */
+.day3d header,
+.day3d main .first,
+.day3d main .chapter,
+.day3d main .index {
+	--ink: #0b2630;
+	--muted: #34505a;
+	--accent: #0d5f69;
+	--line: rgba(11, 38, 48, 0.28);
+	color: var(--ink);
+}
+.day3d body::before {
+	content: '';
+	position: fixed;
+	inset: 0 0 auto 0;
+	height: 104px;
+	z-index: 4;
+	pointer-events: none;
+	background: linear-gradient(rgba(238, 245, 246, 0.94), rgba(238, 245, 246, 0.72) 45%, transparent);
+}
+.day3d main .first::before,
+.day3d main .chapter::before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	pointer-events: none;
+	inset: 0 auto 0 0;
+	width: min(800px, 58vw);
+	height: 100%;
+	background: linear-gradient(90deg, rgba(238, 245, 246, 0.93), rgba(238, 245, 246, 0.76) 48%, transparent);
+}
+.day3d main .chapter::before {
+	mask-image: linear-gradient(transparent, #000 25%, #000 80%, transparent);
+}
+.day3d main .chapter *,
+.day3d main .first * {
+	text-shadow: none !important;
+}
+.day3d main .chapter p,
+.day3d main .first .sunrise b {
+	color: var(--ink);
+}
+.day3d main .first .play-sun {
+	background: rgba(251, 253, 253, 0.9);
+	border-color: #0b2630;
+	color: #0b2630;
+}
+.day3d main .first .play-sun:hover {
+	background: #0b2630;
+	color: #fff;
+}
+.day3d main .first .months i {
+	background: #14707a;
+	box-shadow: none;
+}
+.day3d main .first .months .act i {
+	background: #e08a14;
+}
+.day3d main .first input[type='range'] {
+	accent-color: #14707a;
+}
+.daylit .stage::after {
+	opacity: 0.12;
+}
+.daylit .walkhud {
+	padding: 14px 24px 16px !important;
+	background: rgba(6, 19, 26, 0.82) !important;
+	color: #fff;
+}
+.day3d .sound,
+.day3d .sound * {
+	color: #0b2630 !important;
+	text-shadow: none !important;
+}
+@media (max-width: 760px) {
+	.day3d main .first::before,
+	.day3d main .chapter::before {
+		inset: 0;
+		width: 100%;
+		mask-image: none;
+		background: linear-gradient(to bottom, transparent 30%, rgba(238, 245, 246, 0.86) 52%, rgba(238, 245, 246, 0.96));
+	}
+	.day3d main .chapter {
+		background: none;
+	}
+}
+
+.daylit .walkcard,
+.daylit .titlecard.sea {
+	text-shadow: none !important;
+}
+.daylit .walkcard {
+	padding: 12px 26px 16px !important;
+	background: rgba(6, 19, 26, 0.84);
+}
+
+/* light home page */
+:root:has(.dayhome) {
+	--ground: #fbfdfd;
+	--sheet: #e9f1f3;
+	--ink: #0b2630;
+	--muted: #48626b;
+	--line: #c5d5d9;
+	--accent: #14707a;
+	--bar: rgba(251, 253, 253, 0.95);
+	color-scheme: light;
+}
+/* the list on the coast map over the bright scene */
+.day3d main .index ol {
+	padding: 0 12px;
+	background: rgba(238, 245, 246, 0.88);
+}
+.day3d main .index h2,
+.day3d main .index .note {
+	padding: 6px 12px;
+	margin: 0;
+	background: rgba(238, 245, 246, 0.88);
+}

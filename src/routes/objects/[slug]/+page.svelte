@@ -386,6 +386,12 @@
 		return { el, az };
 	}
 	const hhmm = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+	// daylight look: open on a July afternoon (sun behind the viewer, the sea at its bluest)
+	onMount(() => {
+		if (['kino', 'none'].includes(new URLSearchParams(location.search).get('look'))) return;
+		month = 6;
+		hour = 15.5;
+	});
 	const sunNow = $derived(hour === null ? null : sunAt(month, hour));
 	$effect(() => {
 		if (!arrived || !sun.length || playing) return;
@@ -500,7 +506,7 @@
 
 <article class:cine class:terr>
 	<section class="first" class:on={arrived} class:walking={walkT >= 0} class:viewing={viewOn}>
-		<a class="link-quiet back" href={L('/')}>{T.back}</a>
+		<a class="link-quiet back" href={L('/poberezhe')}>{T.back}</a>
 		<div class="head" data-avoid>
 			{#if p.demo}<span class="demo-tag">{T.demo}</span>{/if}
 			<p class="place">{lp.place}</p>

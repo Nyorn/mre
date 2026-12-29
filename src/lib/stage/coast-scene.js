@@ -21,7 +21,7 @@ const SUN_AZ0 = -1.0; // dawn sun azimuth: east-north-east, over the sea
 const glsl = (oct) => /* glsl */ `
 #define OCT ${oct}
 #define CLOUD_H ${CLOUD_H.toFixed(1)}
-uniform float uTime, uSunElev, uCloudAmt, uFogScale;
+uniform float uTime, uSunElev, uCloudAmt, uFogScale, uDL; // uDL: 0 film look .. 1 full daylight
 uniform vec3 uSun, uTarget;
 uniform float uDio; uniform vec2 uBox; uniform vec3 uMoon;
 float nightAmt(){ return 1.-smoothstep(-.10,.02,uSunElev); }
@@ -59,6 +59,7 @@ vec3 sky(vec3 d){
   horSun = mix(horSun, vec3(.72,.80,.86), noon);
   zen = mix(zen, vec3(.20,.38,.60), noon);
   vec3 c = mix(mix(horAway,horSun,toward), zen, pow(h,.45));
+  c = mix(c, mix(vec3(1.0,1.5,2.0), vec3(.20,.58,1.35), pow(h,.55)), uDL);
   float s = max(dot(d,uSun),0.);
   c += vec3(1.4,.85,.5)*pow(s,1400.)*1.5*smoothstep(-.06,.02,uSunElev);
   c += vec3(1.,.55,.3)*pow(s,8.)*.35*(1.-t*.6)*(1.-noon*.8)*smoothstep(-.18,-.04,uSunElev);
@@ -95,11 +96,12 @@ vec4 hexWN(vec2 uv, float seed){
 vec3 cursorLight(vec3 w){ vec2 d=(w.xz-uCursor.xy)/max(uCursor.z,1e-3); float r2=dot(d,d);
   float ng=1.-smoothstep(-.05,.2,uSunElev);
   return vec3(1.,.82,.58)*(exp(-r2*1.2)*.10+exp(-r2*9.)*.08)*uCursor.w*(.6+.8*ng); }
-vec3 tone(vec3 c){ c = 1.-exp(-c*1.15); return pow(c, vec3(.95)); }
+vec3 tone(vec3 c){ c = pow(1.-exp(-c*1.15), vec3(.95)); vec3 k=c*c*(3.-2.*c)*.45+c*.55; float l=dot(k,vec3(.2126,.7152,.0722)); return mix(c, clamp(mix(vec3(l),k,1.14),0.,1.), uDL); }
 vec3 sunColor(){ float day=smoothstep(-.10,.25,uSunElev);
-  return mix(vec3(1.,.45,.22), vec3(1.05,.82,.62), day)*smoothstep(-.08,.04,uSunElev)*1.6; }
+  return mix(mix(vec3(1.,.45,.22), vec3(1.05,.82,.62), day)*smoothstep(-.08,.04,uSunElev)*1.6, vec3(1.68,1.50,1.20), uDL); }
 vec3 ambColor(float ny){ float day=smoothstep(-.10,.25,uSunElev);
-  return mix(vec3(.065,.09,.15), vec3(.30,.36,.44), day)*(.55+.45*ny); }
+  return mix(vec3(.065,.09,.15), vec3(.30,.36,.44), mix(day,1.,uDL))*(.55+.45*ny)*mix(vec3(1.),vec3(1.08,1.20,1.42),uDL); }
+vec3 satur(vec3 c, float s){ return max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,s),0.); }
 vec3 fogged(vec3 c, vec3 wpos, float k){
   vec3 V = wpos-cameraPosition; float dist = length(V);
   vec3 hz = sky(normalize(vec3(V.x,.02,V.z)));
@@ -203,6 +205,8 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 	const proj = projection(M);
 	const COMMON = glsl(mobile ? 3 : 5);
 
+	// daylight look (default); ?look=kino or ?look=none shows the previous one
+	const dayLook = ['kino', 'none'].includes(new URLSearchParams(location.search).get('look')) ? 0 : 1;
 	// ---------- coordinates ----------
 	const px = img.data;
 	const heightUV = (u, v) => {
@@ -264,6 +268,8 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		uTime: { value: 0 },
 		uSun: { value: new THREE.Vector3() },
 		uSunElev: { value: reduce ? SUN_HOME : -0.12 },
+		uDL: { value: 0 },
+		uAO: { value: null },
 		uTarget: { value: target },
 		uCloudAmt: { value: 0.72 },
 		uFogScale: { value: mobile ? 0.6 : 1 },
@@ -415,6 +421,8 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
           base=mix(base,forest,smoothstep(.45,.7,vary)*smoothstep(30.,120.,hm));
           base=mix(base,ridge,smoothstep(240.,520.,hm));
           base*=.85+.3*vary;
+          { vec3 dg=mix(vec3(.42,.38,.23),vec3(.27,.31,.16),smoothstep(.3,.7,vary)); dg=mix(dg,vec3(.13,.21,.10),smoothstep(.42,.68,vary)*smoothstep(20.,110.,hm));
+            dg=mix(dg,vec3(.44,.42,.33),smoothstep(300.,620.,hm)); base=mix(base,dg*(.85+.3*vary),uDL); }
           vec3 lu=vec3(0.);
           #ifndef SKIRT
           lu=texture2D(uLU,uv).rgb*uHasLU;
@@ -543,7 +551,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
           float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
           float ef=smoothstep(0.,.1,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
           float depth=mix(1.,texture2D(uMap,clamp(uv,0.,1.)).g,inside*ef);
-          float hw=0., tl5=0.;
+          float hw=0., tl5=0., depth0=depth;
           if(uHoleK>.5){ // detailed tile: shallows and surf follow the real shoreline, not the coarse one
             vec2 tu=(vW.xz-uTileRect.xy)/(uTileRect.zw-uTileRect.xy);
             vec2 hm=min(vW.xz-uHole.xy,uHole.zw-vW.xz);
@@ -586,16 +594,23 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
           float sh=cloudShadow(vW);
           vec3 shallow=mix(vec3(.03,.08,.09),vec3(.10,.30,.30),day), deep=mix(vec3(.008,.02,.03),vec3(.02,.08,.12),day);
           vec3 body=mix(shallow,deep,smoothstep(0.,.55,depth))*(.55+.45*sh);
+          float shoreW=smoothstep(.075,.008,depth0)*.72*inside*ef;
+          if(uHoleK>.5){ vec2 tw=(vW.xz-uTileRect.xy)/(uTileRect.zw-uTileRect.xy); tw.y=1.-tw.y;
+            float wide=max(smoothstep(.0,.55,texture2D(uTileMap,tw,7.).a)*.8, smoothstep(.0,.5,texture2D(uTileMap,tw,8.).a)*.5);
+            shoreW=max(shoreW,max(wide,smoothstep(.0,.9,tl5))*hw); }
+          { float patchy=noise(vW.xz*1.1+3.)*.6+noise(vW.xz*4.)*.4;   // sand bars and weed beds seen through clear water
+            vec3 dw=mix(vec3(.03,.27,.44),vec3(.07,.62,.70),shoreW*(.75+.5*patchy)); dw=mix(dw,vec3(.42,1.25,1.12),shoreW*shoreW*shoreW*.85);
+            body=mix(body,dw*(.7+.3*sh)*(.9+.2*patchy),uDL); }
           float nm=nightAmt();
           body+=vec3(.010,.022,.035)*nm;
           // shoreline: turquoise shallows, caustics, rolling surf (close range only)
           float lm=texture2D(uMap,clamp(uv,0.,1.)).b*inside; lm=mix(lm,tl5,hw); float sh0=clamp(lm/.5,0.,1.);
           float nearW=1.-smoothstep(12.,60.,dist);
           float shw=smoothstep(.12,.0,depth)*inside*ef;
-          body=mix(body,mix(vec3(.04,.14,.15),vec3(.16,.52,.50),day),shw*(.35+.45*sh0));
+          body=mix(body,mix(mix(vec3(.04,.14,.15),vec3(.16,.52,.50),day),vec3(.50,1.32,1.15),uDL),shw*(.35+.45*sh0));
           { vec2 cq=vW.xz*55.+uTime*.6; float ca=pow(1.-abs(noise(cq)-noise(cq*1.7+3.1)),8.);
             body+=vec3(.5,.8,.7)*ca*shw*sh0*day*nearW*.35; }
-          vec3 c=mix(body,(sky(r)+starsMoon(r)*.8)*(.7+.3*sh),fres*.9);
+          vec3 c=mix(body,(sky(r)+starsMoon(r)*.8)*(.7+.3*sh),fres*mix(.9,.62,uDL));
           { float k=(1.-sh0)*4.; float br=noise(vW.xz*18.+uTime*.2);
             float wave=smoothstep(.86,1.,sin(k*6.2832+uTime*1.6+br*2.5))*smoothstep(.55,.8,sh0)*(1.-smoothstep(.9,.97,sh0))*step(.45,br);
             float edge=smoothstep(.86,.97,sh0)*(.6+.4*br);
@@ -839,7 +854,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
           void main(){ vS=side; vD=dist; vec4 w=modelMatrix*vec4(position,1.);
             float d=length(w.xyz-cameraPosition); w.xz+=nrm*side*clamp(d*.0042,.02,.6);
             vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-				fragmentShader: `uniform float uTime,uSunElev,uFocusAmt,uRibbon,uHoleK; uniform vec3 uFocus; uniform vec2 uKM; uniform vec4 uTileRect; varying float vS,vD; varying vec3 vW;
+				fragmentShader: `uniform float uTime,uSunElev,uFocusAmt,uRibbon,uHoleK,uDL; uniform vec3 uFocus; uniform vec2 uKM; uniform vec4 uTileRect; varying float vS,vD; varying vec3 vW;
           void main(){
             float zf=mix(-uKM.y*.5-4., uKM.y*.5+30., uRibbon); if(vW.z>zf) discard;
             if(uHoleK>.5){ vec2 tm=max(uTileRect.xy-vW.xz, vW.xz-uTileRect.zw); if(max(tm.x,tm.y)<2.) discard; }
@@ -850,7 +865,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
             float night=.55-smoothstep(-.05,.30,uSunElev)*.2;
             vec3 c=vec3(1.,.74,.42)*(core*.9+glow*.8)*(.95+pulse*1.2+foc*1.8)*night;
             c+=vec3(1.,.9,.7)*head*(core*5.+glow*3.);
-            c*=.85*exp(-length(vW-cameraPosition)*.0025);
+            c*=.85*exp(-length(vW-cameraPosition)*.0025)*(1.-.65*uDL);
             gl_FragColor=vec4(c,1.);
           }`
 			})
@@ -1336,12 +1351,13 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		new THREE.ShaderMaterial({
 			uniforms: { ...U, uNear: { value: new THREE.Vector2(NEAR0, NEAR1) }, uHi: { value: 0 } },
 			defines: { [kind]: 1, ...extra },
-			vertexShader: `uniform vec2 uNear; uniform vec4 uHole, uTileRect; uniform float uHoleK; varying vec3 vW, vN, vC; varying float vY, vH;
+			vertexShader: `uniform vec2 uNear; uniform vec4 uHole, uTileRect; uniform float uHoleK; varying vec3 vW, vN, vC; varying float vY, vH, vR;
         void main(){
           vec3 ctr=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
           #ifndef NOHOLE
             if(uHoleK>.5 && ctr.x>uTileRect.x && ctr.z>uTileRect.y && ctr.x<uTileRect.z && ctr.z<uTileRect.w){ gl_Position=vec4(2.,2.,2.,1.); return; }
           #endif
+          vR=fract(sin(dot(floor(ctr.xz*500.),vec2(12.9898,78.233)))*43758.5453);
           float grow=1.-smoothstep(uNear.x,uNear.y,length(ctr-cameraPosition));
           vec3 p=position;
           #ifdef BLDG
@@ -1360,12 +1376,14 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
           gl_Position=projectionMatrix*viewMatrix*w; }`,
 			fragmentShader:
 				COMMON +
-				`varying vec3 vW, vN, vC; varying float vY, vH; uniform float uHi;
+				`varying vec3 vW, vN, vC; varying float vY, vH, vR; uniform float uHi;
         void main(){
           vec3 n=normalize(vN); float day=smoothstep(-.10,.25,uSunElev); float ng=1.-smoothstep(-.07,.03,uSunElev);
           float lit=max(dot(n,uSun),0.)*cloudShadow(vW);
           #ifdef BLDG
             vec3 base=vec3(.82,.80,.76)*mix(.9,1.04,step(.5,n.y));
+            { vec3 wl=mix(vec3(.84,.80,.71),vec3(.80,.67,.52),step(.7,vR)); vec3 rfc=mix(vec3(.70,.30,.17),vec3(.60,.24,.14),fract(vR*7.));
+              rfc=mix(rfc,vec3(.62,.60,.56),step(.0165,vH)); base=mix(base,mix(wl,rfc,step(.5,n.y)),uDL); }
             float ao=mix(.5,1.,smoothstep(0.,.45,vY));
             vec3 c=base*(ambColor(n.y)*1.6+sunColor()*lit*1.1)*ao;
             // windows: warm grid on the walls at night
@@ -1387,7 +1405,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
               c+=vec3(1.,.74,.42)*(rim*1.4+win*on*.9*(1.-day*.6)+.06)*uHi;
             #endif
           #else
-            vec3 base=vC*(.75+.25*n.y);
+            vec3 base=vC*(.75+.25*n.y); base=mix(base,satur(vC,1.15)*(1.05+.45*n.y),uDL);
             vec3 c=base*(ambColor(n.y)*1.5+sunColor()*lit*.95);
           #endif
           gl_FragColor=vec4(tone(fogged(c,vW,.0029)),1.);
@@ -1560,14 +1578,14 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		depthTest: false,
 		blending: THREE.AdditiveBlending,
 		vertexShader: `varying vec2 vQ; void main(){ vQ=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-		fragmentShader: `uniform float uTime, uHi, uSunElev; varying vec2 vQ;
+		fragmentShader: `uniform float uTime, uHi, uSunElev, uDL; varying vec2 vQ;
       void main(){ float r=length(vQ); if(r>1.) discard; float a=atan(vQ.y,vQ.x);
         float pool=exp(-r*r*7.)*.35;
         float ring=exp(-pow((r-.42)/.025,2.))*.9;
         float dash=step(.5,fract(a*6./3.14159+uTime*.25))*exp(-pow((r-.78)/.018,2.))*.7;
         float pulse=exp(-pow((r-fract(uTime*.35))/.05,2.))*(1.-r)*.6;
         float ng=.75+.25*(1.-smoothstep(-.05,.2,uSunElev));
-        vec3 c=vec3(1.,.76,.44)*(pool+ring+dash+pulse)*(.65+.6*uHi)*ng;
+        vec3 c=vec3(1.,.76,.44)*(pool+ring+dash+pulse)*(.65+.6*uHi)*ng*(1.-uDL*(.45+.5*uHi));
         gl_FragColor=vec4(c,1.); }`
 	});
 	// light motes rising through the beam
@@ -1621,16 +1639,21 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 			depthWrite: false,
 			depthTest: false,
 			side: THREE.DoubleSide,
-			blending: THREE.AdditiveBlending,
+			// premultiplied: alpha 0 = additive glow at dusk, alpha 1 = solid paint in daylight
+			blending: THREE.CustomBlending,
+			blendSrc: THREE.OneFactor,
+			blendDst: THREE.OneMinusSrcAlphaFactor,
 			vertexShader: `attribute float along; varying float vS; varying vec2 vUv;
         void main(){ vS=along; vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-			fragmentShader: `uniform float uShow, uDraw, uLen, uTime, uFlow; varying float vS; varying vec2 vUv;
+			fragmentShader: `uniform float uShow, uDraw, uLen, uTime, uFlow, uDL; varying float vS; varying vec2 vUv;
         void main(){ if(vS>uDraw*uLen) discard;
           float edge=exp(-pow((vUv.y-.5)/.22,2.));                     // soft core across the ribbon
           float flow=uFlow>.5?.5+.7*step(.45,fract(vS/.03-uTime*1.1)):1.;   // walking dashes toward the sea
           float head=exp(-pow((uDraw*uLen-vS)/.02,2.))*1.6*step(uDraw,.999);
           float tail=uFlow<0. ? 1.-smoothstep(.2,1.,vS/uLen) : 1.;
-          gl_FragColor=vec4(vec3(1.,.8,.5)*edge*(flow+head)*tail*uShow,1.); }`
+          vec3 gl=vec3(1.,.8,.5)*edge*(flow+head)*tail*uShow; float da=smoothstep(.5,.72,edge)*tail*uShow;
+          vec3 pt=mix(vec3(1.),vec3(1.,.62,.08),smoothstep(.74,.9,edge)*(uFlow>.5?step(.45,fract(vS/.03-uTime*1.1)):1.));
+          gl_FragColor=vec4(mix(gl,pt*da,uDL),da*uDL); }`
 		});
 	// flat ribbon along a polyline, width in world units, with an "along" distance attribute
 	function ribbon(P, width, closed = false) {
@@ -1792,40 +1815,61 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		scene.overrideMaterial = ov;
 	}
 	const tileMat = new THREE.ShaderMaterial({
-		uniforms: { ...U, uGround: { value: null }, uShow: { value: 0 } },
+		uniforms: { ...U, uGround: { value: null }, uPaint: { value: new THREE.Vector4(0, 0, 0, 0) }, uShow: { value: 0 } },
 		transparent: true,
 		vertexShader: `attribute float edge; varying vec3 vW, vN; varying vec2 vUv; varying float vE;
       void main(){ vUv=uv; vE=edge; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
 		fragmentShader:
 			COMMON +
-			`uniform sampler2D uGround; uniform float uShow; varying vec3 vW, vN; varying vec2 vUv; varying float vE;
+			`uniform sampler2D uGround, uAO; uniform vec4 uPaint; uniform float uShow; varying vec3 vW, vN; varying vec2 vUv; varying float vE;
       `+SHADOW+`
-      void main(){ vec4 g=texture2D(uGround,vUv); float a=g.a*vE*uShow; if(a<.01) discard;
+      void main(){ vec4 g=texture2D(uGround,vUv); if(uPaint.a>.5){ if(uDL<.02) discard; g=vec4(uPaint.rgb,uDL); } float a=g.a*vE*uShow; if(a<.01) discard;
         vec3 n=normalize(vN); float ng=1.-smoothstep(-.07,.03,uSunElev);
         float ndl=max(dot(n,uSun),0.); float lit=ndl*cloudShadow(vW)*sunShadow(vW,n,ndl);
-        vec3 c=g.rgb*(ambColor(n.y)*1.55+sunColor()*lit*1.05);
+        vec3 b0=g.rgb; float occ=1.;
+        if(uDL>.001){ // OSM land cover is flat paint: give each class its own summer texture
+          vec2 q=vW.xz; float n1=fbm(q*5.), n2=noise(q*90.), n3=noise(q*2.1+9.), n4=noise(q*260.);
+          float bare=1.-smoothstep(.035,.075,distance(g.rgb,vec3(.541,.514,.439)));
+          float crop=1.-smoothstep(.03,.06,distance(g.rgb,vec3(.518,.486,.345)));
+          float lawn=smoothstep(.27,.31,g.r)*(1.-smoothstep(.47,.50,g.r))*smoothstep(-.03,.0,g.g-g.r)*smoothstep(.06,.10,g.g-g.b);
+          float wood=smoothstep(.05,.10,g.g-g.r)*(1.-smoothstep(.36,.42,g.r));
+          float sand=smoothstep(.66,.74,g.r)*smoothstep(.10,.17,g.r-g.b);
+          vec3 meadow=mix(vec3(.55,.50,.31),vec3(.32,.38,.20),smoothstep(.28,.62,n1*.7+n3*.35))*(.84+.2*n2+.14*n4);
+          float ang=floor(n3*4.)*.8; float row=.5+.5*sin(dot(q,vec2(cos(ang),sin(ang)))*420.); float rf=1.-smoothstep(.3,1.2,fwidth(dot(q,vec2(cos(ang),sin(ang)))*420.));
+          vec3 field=mix(vec3(.68,.56,.32),vec3(.42,.45,.24),smoothstep(.45,.55,n3))*(.9+.14*n2)*(1.-.08*row*rf);
+          vec3 d=satur(g.rgb,1.35)*1.12;
+          d=mix(d,meadow,bare); d=mix(d,mix(vec3(.36,.42,.21),vec3(.24,.33,.16),smoothstep(.3,.65,n1))*(.82+.22*n2+.14*n4),lawn); d=mix(d,field,crop); d=mix(d,vec3(.17,.29,.12)*(.75+.6*n2),wood); d=mix(d,vec3(.74,.63,.44)*(.93+.1*n4),sand); d=min(d,vec3(.70,.68,.64)+sand);
+          d=mix(d,vec3(.60,.52,.38),1.-smoothstep(.80,1.,g.a));
+          b0=mix(b0,d,uDL); occ=mix(1.,1.-.55*texture2D(uAO,vUv).r,uDL); }
+        vec3 c=b0*(ambColor(n.y)*1.55*occ+sunColor()*lit*1.05*mix(1.,occ,.35));
         // night: pools glow, streets carry warm lamp light
         float pool=smoothstep(.25,.45,g.b-g.r)*smoothstep(.55,.7,g.g);
         float sat=max(g.r,max(g.g,g.b))-min(g.r,min(g.g,g.b));
         float street=smoothstep(.8,.86,g.r)*(1.-smoothstep(.04,.1,sat));
-        c+=vec3(.25,.85,1.)*pool*(.25+.9*ng)*.6 + vec3(1.,.66,.34)*street*ng*.22;
+        c+=vec3(.25,.85,1.)*pool*(.25+.9*ng)*.6*(1.-uDL) + vec3(1.,.66,.34)*street*ng*.22;
+        c=mix(c,vec3(.25,1.05,1.15)*(.7+.5*lit),pool*uDL);
+        { float la=texture2D(uGround,vUv,3.5).a, w=noise(vW.xz*70.+uTime*.15)*.10+.05*sin(uTime*.9+noise(vW.xz*9.)*9.);
+          float fo=smoothstep(.10,.02,abs(la-.46-w))*step(uPaint.a,.5); c=mix(c,vec3(2.4),fo*uDL*.8); }
         c+=cursorLight(vW)*.8;
         gl_FragColor=vec4(tone(fogged(c,vW,.0029)),a); }`
 	});
 	const fpMat = new THREE.ShaderMaterial({
 		uniforms: { ...U, uShow: { value: 0 } },
 		transparent: true,
-		vertexShader: `attribute float hi, hm; varying vec3 vW, vN; varying float vHi, vHm;
-      void main(){ vHi=hi; vHm=hm; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+		vertexShader: `attribute float hi, hm; attribute vec2 rf; varying vec3 vW, vN; varying float vHi, vHm; varying vec2 vRf;
+      void main(){ vHi=hi; vRf=rf; vHm=hm; vN=normalize(mat3(modelMatrix)*normal); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
 		fragmentShader:
 			COMMON +
-			`uniform float uShow; varying vec3 vW, vN; varying float vHi, vHm;
+			`uniform float uShow; varying vec3 vW, vN; varying float vHi, vHm; varying vec2 vRf;
       `+SHADOW+`
       void main(){ if(uShow<.01) discard;
         vec3 n=normalize(vN); float day=smoothstep(-.10,.25,uSunElev); float ng=1.-smoothstep(-.07,.03,uSunElev);
         float ndl=max(dot(n,uSun),0.); float lit=ndl*cloudShadow(vW)*sunShadow(vW,n,ndl);
-        float wall=step(.5,1.-abs(n.y));
-        vec3 base=mix(vec3(.86,.84,.80),vec3(.95,.93,.9),step(.5,n.y));
+        float roof=step(.5,vRf.x), wall=1.-roof;
+        vec3 base=mix(vec3(.86,.84,.80),vec3(.95,.93,.9),roof);
+        { float s=vRf.y; vec3 wl=s<.45?vec3(.86,.82,.74):s<.7?vec3(.86,.75,.58):s<.88?vec3(.82,.65,.51):vec3(.76,.78,.78);
+          vec3 tile=mix(vec3(.74,.33,.19),vec3(.62,.25,.15),fract(s*5.))*(.9+.2*noise(vW.xz*900.));
+          base=mix(base,mix(wl,mix(vec3(.66,.63,.57),tile,step(1.5,vRf.x)),roof),uDL); }
         float ao=mix(.62,1.,smoothstep(0.,7.,vHm));
         vec3 c=base*(ambColor(n.y)*1.6+sunColor()*lit*1.1)*mix(1.,ao,wall);
         // floors and windows (3 m storeys, ~4 m bays)
@@ -1835,12 +1879,14 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
         float fw=fwidth(along/3.6)+fwidth(vHm/3.);
         win*=1.-smoothstep(.3,.9,fw);
         c=mix(c,c*vec3(.55,.62,.72),win*(1.-ng)*.55);                 // glass reads darker by day
+        { float st=fract(vHm/3.), far=1.-smoothstep(.35,1.1,fwidth(vHm/3.));   // balcony slabs with the shade under them
+          c*=1.+wall*uDL*far*(.14*step(st,.16)-.18*smoothstep(.70,.95,st)); }
         float on=step(.45,hash(floor(vec2(along/3.6,vHm/3.))+floor(vW.xz*91.)));
         c+=vec3(1.,.72,.42)*win*on*ng*1.6;
         c=mix(c,c*.55+vec3(.02,.025,.04),ng*.35);
         // the object's complex: warm stone, glowing parapets
         float par=smoothstep(.85,1.,fract(vHm/3.))*wall*step(2.,vHm)*0.;
-        c=mix(c,c*vec3(1.22,1.07,.86)+vec3(.1,.07,.035),vHi);
+        c=mix(c,c*vec3(1.22,1.07,.86)+vec3(.1,.07,.035),vHi*(1.-.75*uDL));
         c+=vec3(1.,.74,.42)*vHi*(step(.5,n.y)*.1+win*on*.5*(1.-day*.6));
         c+=cursorLight(vW)*.6;
         gl_FragColor=vec4(tone(fogged(c,vW,.0029)),uShow); }`
@@ -1931,8 +1977,22 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		gt.needsUpdate = true;
 		renderer.initTexture(gt); // upload in its own task, not in the frame the tile appears
 		await yieldT();
+		const aoN = mobile ? 1024 : 2048;
+		const aoC = Object.assign(document.createElement('canvas'), { width: aoN, height: aoN }), ax = aoC.getContext('2d');
+		ax.fillStyle = '#000';
+		ax.fillRect(0, 0, aoN, aoN);
+		ax.filter = `blur(${aoN / 700}px)`;
+		ax.fillStyle = '#fff';
+		ax.beginPath();
+		for (const b of meta.buildings) {
+			b.p.forEach(([la, lo], i) => ax[i ? 'lineTo' : 'moveTo'](((lo - Wl) / (E - Wl)) * aoN, ((N - la) / (N - S)) * aoN));
+			ax.closePath();
+		}
+		ax.fill();
+		const aoT = new THREE.CanvasTexture(aoC);
+		aoT.colorSpace = THREE.NoColorSpace;
 		const mat = tileMat.clone();
-		mat.uniforms = { ...U, uGround: { value: gt }, uShow: { value: 0 } };
+		mat.uniforms = { ...U, uAO: { value: aoT }, uPaint: { value: new THREE.Vector4(0, 0, 0, 0) }, uGround: { value: gt }, uShow: { value: 0 } };
 		mat.side = THREE.DoubleSide;
 		const ground = new THREE.Mesh(gg, mat);
 		ground.layers.enable(1);
@@ -1941,9 +2001,53 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		const grp = new THREE.Group();
 		grp.add(ground);
 		await yieldT();
+		if (dayLook)
+			for (const [list, w, rgb, lift] of [[meta.paths || [], 0.0046, [0.62, 0.57, 0.47], 0.0009], [(meta.roads || []).map((q) => q[1]), 0.0085, [0.47, 0.47, 0.47], 0.0013]]) {
+				const rp = [], ru = [], re = [], ri = [];
+				for (const line of list) {
+					const L = [];
+					for (let i = 0; i < line.length; i++) { // follow the relief: a point every ~20 m
+						const [la, lo] = line[i], nx = line[i + 1];
+						const n = nx ? Math.max(1, Math.ceil(Math.hypot((nx[0] - la) * 111, (nx[1] - lo) * 81.5) / 0.02)) : 1;
+						for (let k = 0; k < (nx ? n : 1); k++) L.push([(lo + (nx ? ((nx[1] - lo) * k) / n : 0) - Wl) / (E - Wl), (N - la - (nx ? ((nx[0] - la) * k) / n : 0)) / (N - S)]);
+					}
+					const G3 = L.map(([a, b]) => groundY(a, b));
+					let prev = -1;
+					for (let i = 0; i < L.length; i++) {
+						const [a, b] = L[i], A = G3[Math.max(0, i - 1)], B = G3[Math.min(L.length - 1, i + 1)];
+						if (Math.min(a, 1 - a, b, 1 - b) < 0.02) { prev = -1; continue; }
+						const dx = B[0] - A[0], dz = B[2] - A[2], l = Math.hypot(dx, dz) || 1, ox = (-dz / l) * w * 0.5, oz = (dx / l) * w * 0.5, v = rp.length / 3;
+						rp.push(G3[i][0] + ox, G3[i][1] + lift, G3[i][2] + oz, G3[i][0] - ox, G3[i][1] + lift, G3[i][2] - oz);
+						ru.push(a, 1 - b, a, 1 - b);
+						re.push(G3[i][3], G3[i][3]);
+						if (prev >= 0) ri.push(prev, prev + 1, v, prev + 1, v + 1, v);
+						prev = v;
+					}
+				}
+				if (!ri.length) continue;
+				const rg = new THREE.BufferGeometry();
+				rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+				rg.setAttribute('normal', new THREE.Float32BufferAttribute(rp.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+				rg.setAttribute('uv', new THREE.Float32BufferAttribute(ru, 2));
+				rg.setAttribute('edge', new THREE.Float32BufferAttribute(re, 1));
+				rg.setIndex(ri);
+				const rm = tileMat.clone();
+				rm.uniforms = { ...mat.uniforms, uPaint: { value: new THREE.Vector4(...rgb, 1) }, uShow: { value: 0 } };
+				rm.side = THREE.DoubleSide;
+				rm.polygonOffset = true;
+				rm.polygonOffsetFactor = -2;
+				rm.polygonOffsetUnits = -4;
+				const rmesh = new THREE.Mesh(rg, rm);
+				rmesh.frustumCulled = false;
+				rmesh.renderOrder = 1.5;
+				grp.add(rmesh);
+			}
 		// footprints: walls + roofs, sitting on the fine ground; complex buildings flagged for the warm highlight
-		const P = [], Nn = [], HI = [], HM = [], I = [];
+		const P = [], Nn = [], HI = [], HM = [], RF = [], I = [];
+		// OSM has no heights for the complex: take the storeys from the listing («3 из 7»)
+		const storeys = +(/из\s*(\d+)/.exec(m.p.floor || '')?.[1] || 0);
 		const rings = [];
+		const ringArea = (R) => Math.abs(R.reduce((a, [x, z], i) => a + x * R[(i + 1) % R.length][1] - R[(i + 1) % R.length][0] * z, 0) / 2);
 		const poly = m.ctx?.poly;
 		const fu = (lon) => (lon - Wl) / (E - Wl), fv = (lat) => (N - lat) / (N - S);
 		for (const b of meta.buildings) {
@@ -1955,10 +2059,12 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 			const inner = b.p.every(([la, lo]) => Math.min(fu(lo), 1 - fu(lo), fv(la), 1 - fv(la)) > EDGE * 1.05);
 			if (!inner) continue;
 			for (const [la, lo] of b.p) gmin = Math.min(gmin, groundY(fu(lo), fv(la))[1]);
-			const y0 = gmin - 0.002, y1 = gmin + b.h * HBm + 0.002;
-			rings.push({ r: ring.map(([x, z]) => ({ x, z })), cx, cz, y0: gmin, h: b.h });
 			// complex = its OSM grounds, or (when the grounds aren't mapped) the blocks right around the pin
 			const hi = poly ? (inPoly(cx, cz, poly) ? 1 : 0) : Math.hypot(cx - m.pos.x, cz - m.pos.z) < 0.11 ? 1 : 0;
+			const bh = hi && storeys && ringArea(ring) > 0.00015 ? Math.max(b.h, storeys * 3) : b.h;
+			const y0 = gmin - 0.002, y1 = gmin + bh * HBm + 0.002;
+			rings.push({ r: ring.map(([x, z]) => ({ x, z })), cx, cz, y0: gmin, h: bh });
+			const seed = Math.abs(Math.sin(cx * 912.7 + cz * 377.3) * 43758.5453) % 1;
 			// orientation: make the ring counter-clockwise seen from above (x right, z down)
 			let area = 0;
 			for (let i = 0; i < ring.length; i++) { const [x1, z1] = ring[i], [x2, z2] = ring[(i + 1) % ring.length]; area += x1 * z2 - x2 * z1; }
@@ -1969,12 +2075,32 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 				const v0 = P.length / 3;
 				P.push(x1, y0, z1, x2, y0, z2, x2, y1, z2, x1, y1, z1);
 				for (let q = 0; q < 4; q++) { Nn.push(nx / nl, 0, nz / nl); HI.push(hi); }
-				HM.push(0, 0, b.h, b.h);
+				HM.push(0, 0, bh, bh);
+				RF.push(0, seed, 0, seed, 0, seed, 0, seed);
 				I.push(v0, v0 + 2, v0 + 1, v0, v0 + 3, v0 + 2);
+			}
+			// small houses get a tiled hip roof, everything else a flat one
+			const sd = R2.length === 4 ? [0, 1, 2, 3].map((i) => Math.hypot(R2[(i + 1) % 4][0] - R2[i][0], R2[(i + 1) % 4][1] - R2[i][1])) : null;
+			const low = bh <= 9;
+			if (dayLook && low && sd && Math.min(...sd) > 0.004 && Math.min(...sd) < 0.021 && Math.max(...sd) < 0.11) {
+				const o = sd[0] + sd[2] >= sd[1] + sd[3] ? 0 : 1; // start of a long side
+				const q = [0, 1, 2, 3].map((i) => R2[(i + o) % 4]);
+				const sh = (sd[1 - o] + sd[3 - o]) / 2, lg = (sd[o] + sd[o + 2]) / 2, ry = y1 + sh * 0.34 * 1.25, ins = Math.min(0.5, (sh * 0.5) / lg);
+				const mA = [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], mB = [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2];
+				const e0 = [mA[0] + (mB[0] - mA[0]) * ins, ry, mA[1] + (mB[1] - mA[1]) * ins], e1 = [mB[0] + (mA[0] - mB[0]) * ins, ry, mB[1] + (mA[1] - mB[1]) * ins];
+				const c = q.map(([x, z]) => [cx + (x - cx) * 1.07, y1 - 0.0004, cz + (z - cz) * 1.07]);
+				for (const f of [[c[0], c[1], e1], [c[0], e1, e0], [c[2], c[3], e0], [c[2], e0, e1], [c[1], c[2], e1], [c[3], c[0], e0]]) {
+					const ux = f[1][0] - f[0][0], uy = f[1][1] - f[0][1], uz = f[1][2] - f[0][2], vx = f[2][0] - f[0][0], vy = f[2][1] - f[0][1], vz = f[2][2] - f[0][2];
+					const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+					const l = (Math.hypot(nx, ny, nz) || 1) * (ny < 0 ? -1 : 1), v0 = P.length / 3;
+					for (const p of f) { P.push(...p); Nn.push(nx / l, ny / l, nz / l); HI.push(hi); HM.push(bh); RF.push(2, seed); }
+					I.push(v0, v0 + 1, v0 + 2);
+				}
+				continue;
 			}
 			const tri = THREE.ShapeUtils.triangulateShape(R2.map(([x, z]) => new THREE.Vector2(x, z)), []);
 			const r0 = P.length / 3;
-			for (const [x, z] of R2) { P.push(x, y1, z); Nn.push(0, 1, 0); HI.push(hi); HM.push(b.h); }
+			for (const [x, z] of R2) { P.push(x, y1, z); Nn.push(0, 1, 0); HI.push(hi); HM.push(bh); RF.push(dayLook && low && ringArea(ring) < 0.0005 ? 2 : 1, seed); }
 			for (const [a, b2, c] of tri) I.push(r0 + a, r0 + c, r0 + b2);
 		}
 		if (P.length) {
@@ -1983,6 +2109,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 			bg.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
 			bg.setAttribute('hi', new THREE.Float32BufferAttribute(HI, 1));
 			bg.setAttribute('hm', new THREE.Float32BufferAttribute(HM, 1));
+			bg.setAttribute('rf', new THREE.Float32BufferAttribute(RF, 2));
 			bg.setIndex(I);
 			const bm = fpMat.clone();
 			bm.uniforms = { ...U, uShow: { value: 0 } };
@@ -2002,7 +2129,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 			let rnd = 11;
 			const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
 			const pts = meta.trees.map(([la, lo]) => [fu(lo), fv(la), 1]);
-			const WANT = mobile ? 2500 : 7000;
+			const WANT = mobile ? 3200 : dayLook ? 15000 : 7000;
 			for (let k = 0; k < WANT * 6 && pts.length < WANT; k++) {
 				const a = rand(), b = rand();
 				const q = (Math.floor(b * 511) * 512 + Math.floor(a * 511)) * 4;
@@ -2011,11 +2138,23 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 				const wood = g > r + 15 && g > bl + 30 && r < 115; // dark green
 				const park = g > r + 8 && g > bl + 35 && r >= 115 && r < 160;
 				if ((wood && rand() < 0.9) || (park && rand() < 0.18)) pts.push([a, b, wood ? 1.15 : 0.9]);
+				// gardens between the houses and scrub on open land
+				else if (dayLook && Math.abs(r - 141) < 14 && Math.abs(g - 136) < 14 && Math.abs(bl - 128) < 14 && rand() < 0.16) pts.push([a, b, 0.8]);
+				else if (dayLook && Math.abs(r - 138) < 7 && Math.abs(bl - 112) < 9 && rand() < 0.09) pts.push([a, b, 0.7]);
 			}
 			const inner = pts.filter(([a, b]) => Math.min(a, 1 - a, b, 1 - b) > EDGE);
 			const tm = modelMat('TREE', { NOHOLE: 1 });
 			tm.uniforms.uNear.value.set(1e3, 1e3 + 1);
-			const trees = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), tm, inner.length);
+			const crownG = new THREE.IcosahedronGeometry(1, 1);
+			if (dayLook) { // lumpy crowns instead of perfect balls (same offset for shared corners)
+				const cp = crownG.attributes.position;
+				for (let i = 0; i < cp.count; i++) {
+					const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), k = 1 + 0.2 * Math.sin(x * 5.1 + z * 3.7) * Math.cos(y * 4.3 + x * 2.2);
+					cp.setXYZ(i, x * k, y * k, z * k);
+				}
+				crownG.computeVertexNormals();
+			}
+			const trees = new THREE.InstancedMesh(crownG, tm, inner.length);
 			const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), col = new THREE.Color();
 			inner.forEach(([a, b, s], i) => {
 				const [x, y, z] = groundY(a, b);
@@ -2109,6 +2248,33 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 					p.y = 0.004;
 					agents.push({ k: 5, p, c: p.clone(), ph: rand() * 6.28, r: rand(), dx: (b.x - a.x) / (l.cum[k] - l.cum[k - 1] || 1), dz: (b.z - a.z) / (l.cum[k] - l.cum[k - 1] || 1) });
 				}
+			if (dayLook && meta.beaches?.length) { // rows of parasols on the mapped beaches
+				const um = [], cap = mobile ? 500 : 1600;
+				for (const l of coastL)
+					for (let s = 0.004; s < l.len && um.length < cap; s += 0.0075) {
+						if (Math.sin(s * 21) < -0.35) continue; // free beach between the rows
+						let k = 1;
+						while (k < l.cum.length - 1 && l.cum[k] < s) k++;
+						const a = l.P[k - 1], b = l.P[k], t = (s - l.cum[k - 1]) / (l.cum[k] - l.cum[k - 1] || 1);
+						const nx = -(b.z - a.z), nz = b.x - a.x, nl = Math.hypot(nx, nz) || 1;
+						for (const off of [0.013, 0.02, 0.027]) {
+							const p = a.clone().lerp(b, t).add(new THREE.Vector3((-nx / nl) * off, 0, (-nz / nl) * off));
+							if (!beachOK(p)) continue;
+							p.y = groundY(...wUV(p.x, p.z))[1] + 0.0028;
+							um.push([p, Math.floor(s / 0.12) % 3]);
+						}
+					}
+				if (um.length) {
+					const pm = modelMat('TREE', { NOHOLE: 1 });
+					pm.uniforms.uNear.value.set(1e3, 1e3 + 1);
+					const par = new THREE.InstancedMesh(new THREE.ConeGeometry(0.0021, 0.0011, 8), pm, um.length);
+					const mm = new THREE.Matrix4(), cc = [new THREE.Color(0.95, 0.93, 0.86), new THREE.Color(0.1, 0.5, 0.56), new THREE.Color(0.95, 0.66, 0.24)];
+					um.forEach(([p, c], i) => (par.setMatrixAt(i, mm.makeTranslation(p.x, p.y, p.z)), par.setColorAt(i, cc[c])));
+					par.frustumCulled = false;
+					par.layers.enable(1);
+					grp.add(par);
+				}
+			}
 			for (const a of agents) if (a.l) a.s = rand() * a.l.len;
 			const NA = agents.length;
 			const apos = new Float32Array(NA * 3), akind = new Float32Array(NA), arank = new Float32Array(NA), adir = new Float32Array(NA);
@@ -2183,6 +2349,22 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		try {
 			await Promise.race([renderer.compileAsync(grp, camera, scene), new Promise((r) => setTimeout(r, 3000))]);
 		} catch {}
+		if (m.ctx?.walk && m.p.ctx?.beach?.path) {
+			const src = m.p.ctx.beach.path, D = [];
+			src.forEach(([la, lo], i) => {
+				const nx = src[i + 1], n = nx ? Math.max(1, Math.ceil(Math.hypot((nx[0] - la) * 111, (nx[1] - lo) * 81.5) / 0.015)) : 1;
+				for (let k = 0; k < n; k++) {
+					const a = la + (nx ? ((nx[0] - la) * k) / n : 0), b = lo + (nx ? ((nx[1] - lo) * k) / n : 0);
+					const [x, y, z] = groundY(fu(b), fv(a));
+					D.push(new THREE.Vector3(x, y + 0.003, z));
+				}
+			});
+			const fresh = ribbon(D.filter((p, i) => !i || p.distanceTo(D[i - 1]) > 1e-4), 0.016);
+			m.ctx.walk.geometry.dispose();
+			m.ctx.walk.geometry = fresh.geometry;
+			m.ctx.walk.material.uniforms.uLen.value = fresh.material.uniforms.uLen.value;
+			fresh.material.dispose();
+		}
 		grp.visible = false;
 		scene.add(grp);
 		const a = toW(N, Wl), b = toW(S, E);
@@ -2882,8 +3064,10 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 			if (cine) {
 				// the payoff: water's edge at sea level, morning sun over the sea (the visitor's own hour comes back after)
 				const sd = seaDir.clone().lerp(new THREE.Vector3(Math.cos(sunAzRest), 0, Math.sin(sunAzRest)), 0.35).normalize();
-				gsap.to(U.uSunElev, { value: 0.07, duration: 2.6, ease: 'sine.inOut', onUpdate: setSun });
-				gsap.to(U.uSunAz, { value: sunAzRest, duration: 2.6, ease: 'sine.inOut', onUpdate: setSun });
+				if (U.uDL.value < 0.5) {
+					gsap.to(U.uSunElev, { value: 0.07, duration: 2.6, ease: 'sine.inOut', onUpdate: setSun });
+					gsap.to(U.uSunAz, { value: sunAzRest, duration: 2.6, ease: 'sine.inOut', onUpdate: setSun });
+				}
 				await camTo({ pos: end.clone().addScaledVector(sd, -0.06).setY(0.022), tgt: end.clone().addScaledVector(sd, 2).setY(0.035) }, 2.6);
 				onT(1, 'sea');
 				await new Promise((r) => setTimeout(r, 3800));
@@ -3068,6 +3252,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		setPaused(v) { paused = v; },
 		destroy() {
 			gsap.ticker.remove(tick);
+			document.documentElement.classList.remove('day3d', 'daylit');
 			removeEventListener('resize', resize);
 			removeEventListener('keydown', onKey);
 			tween?.kill();
@@ -3215,6 +3400,9 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 		last = time;
 		if (paused) return;
 		U.uTime.value = time;
+		U.uDL.value = dayLook * THREE.MathUtils.smoothstep(U.uSunElev.value, 0.1, 0.42);
+		document.documentElement.classList.toggle('daylit', U.uDL.value > 0.5);
+		document.documentElement.classList.toggle('day3d', U.uDL.value > 0.5 && !walking && !viewing && scrollY < (phase === 'over' ? 1e9 : innerHeight * 0.45));
 		{
 			const want = phase === 'intro' || phase === 'idle' ? 0 : 1;
 			const v = U.uDio.value;
@@ -3265,6 +3453,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 			// map-scale gull flocks (~70 m wingspan) turn into giant white darts next to the tile
 			if (on && current?.tile?.grp.visible) flockMesh.visible = false;
 		}
+		if (current?.tile?.grp.visible) for (const mk of marks) if (mk !== current && mk.pos.distanceTo(current.pos) < 3) mk.beam.visible = mk.sparks.visible = false;
 		updateLighthouses(time);
 		const story = phase === 'over' && controlsOn && !ctrl.touched && !tween?.isActive();
 		if (story) {
@@ -3339,7 +3528,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 				const near = phase === 'object' || phase === 'flying' ? 1 : 0;
 				const shot = walking || sunPlay || sunCam ? 1 : 0;
 				const G = grade.uniforms;
-				G.uK.value += ((lookMode ? (near ? 0.55 + 0.45 * shot : HOME_K) : 0) - G.uK.value) * (1 - Math.exp(-dt * 2)); // the map gets the same film, lighter
+				G.uK.value += ((lookMode ? (near ? 0.55 + 0.45 * shot : HOME_K) * (1 - 0.82 * U.uDL.value) : 0) - G.uK.value) * (1 - Math.exp(-dt * 2)); // the map gets the same film, lighter
 				G.uMode.value = lookMode;
 				G.uTime.value = time;
 				if (lookMode === 2) {
@@ -3350,8 +3539,8 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 					const asp = innerWidth / innerHeight;
 					const barW = asp > 1.2 ? Math.max(0.06, 0.5 * (1 - asp / 2.39)) : 0.07;
 					cineK += (((shot || viewing) && near ? 1 : 0) - cineK) * (1 - Math.exp(-dt * 2.5));
-					G.uBars.value = barW * cineK;
-					bloom.strength = 0.26 + 0.34 * G.uK.value;
+					G.uBars.value = barW * cineK * (1 - U.uDL.value); // no letterbox over the bright scene
+					bloom.strength = (0.26 + 0.34 * G.uK.value) * (1 - 0.8 * U.uDL.value);
 				} else {
 					G.uBars.value = 0;
 					bloom.strength = 0.26;
@@ -3368,7 +3557,7 @@ export async function createCoastScene({ canvas, properties, lang = 'ru', reduce
 			const hi = current === m ? 1 : 0;
 			m.ring.material.uniforms.uHi.value += (hi - m.ring.material.uniforms.uHi.value) * 0.05;
 			m.ring.scale.setScalar(Math.max(0.28, cd * 0.022) * (m.ctx && current === m ? 0.35 : 1));
-			m.ring.visible = !(current === m && (walking || sunCam || viewing)) && (!m.p.hidden || current === m); // film shots: no map marker blooming in the frame
+			m.ring.visible = !(current && current !== m && current.tile?.grp.visible && m.pos.distanceTo(current.pos) < 3) && !(current === m && (walking || sunCam || viewing)) && (!m.p.hidden || current === m); // film shots: no map marker blooming in the frame
 			const su = m.sparks.material.uniforms;
 			su.uHi.value = m.ring.material.uniforms.uHi.value;
 			su.uH.value = cd * 0.06;

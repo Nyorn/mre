@@ -104,6 +104,8 @@
 			return { ...pl, ...placeText(pl, lg), name: placeName(pl.name, lg), airport: T.airport(Math.max(1, Math.round(ap.m / 1000)), placeName(ap.a.name, lg)) };
 		})
 	);
+	/** the page with the coast story and the free map */
+	const MAP = '/poberezhe';
 	let hover = $state(-1);
 	let cardEl = $state();
 	let compassEl = $state();
@@ -118,7 +120,7 @@
 	}
 	$effect(() => {
 		const d = stage.day, p = path();
-		amb?.setNight(p === '/' ? Math.min(1, Math.max(0, (d - 0.72) / 0.2)) : 0);
+		amb?.setNight(p === MAP ? Math.min(1, Math.max(0, (d - 0.72) / 0.2)) : 0);
 	});
 
 	let { properties } = $props();
@@ -134,7 +136,7 @@
 	let tapeValue = $state('');
 	let horizonDrawn = $state(false);
 
-	const showPins = $derived(stage.phase === 'over' && path() === '/' && !stage.sheet);
+	const showPins = $derived(stage.phase === 'over' && path() === MAP && !stage.sheet);
 	// a story chapter's text is on screen (phones: keep map labels out of the lower half)
 	const storyText = $derived(showPins && stage.day > 0.05 && !stage.explore);
 	const pinPlaces = new Set(properties.map((p) => p.place));
@@ -296,7 +298,7 @@
 			await api.focus(slug);
 			const p = properties.find((x) => x.slug === slug);
 			if (p && api.phase() === 'object') countTape(p.sea.meters);
-		} else if (path === '/' && first) {
+		} else if (path === MAP && first) {
 			const seen = sessionStorage.getItem('se-intro') === '1';
 			sessionStorage.setItem('se-intro', '1');
 			if (!seen) requestAnimationFrame(() => (horizonDrawn = true));
@@ -324,7 +326,7 @@
 		if (!stage.ready || p === lastPath) return;
 		const first = lastPath === null;
 		lastPath = p;
-		sceneRef.api?.setControls(p === '/');
+		sceneRef.api?.setControls(p === MAP);
 		stage.explore = false;
 		routeChanged(p, first);
 	});
@@ -528,7 +530,7 @@
 	<b>{tapeValue}</b> {T.toSea}
 </div>
 
-<p class="ticker" class:off={path() !== '/' || stage.sheet} aria-hidden="true">
+<p class="ticker" class:off={path() !== MAP || stage.sheet} aria-hidden="true">
 	<span bind:this={coordsEl}>43.20° N · 27.91° E</span> · {T.country} {clock}
 </p>
 

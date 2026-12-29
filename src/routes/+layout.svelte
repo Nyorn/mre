@@ -16,6 +16,12 @@
 	let { data, children } = $props();
 	let y = $state(0);
 	let langsOpen = $state(false);
+	const home = $derived(path() === '/');
+	// the home page has no 3D: the stage starts with the first page that needs it and then stays (paused under the home page)
+	let staged = $state(false);
+	$effect(() => {
+		if (!home) staged = true;
+	});
 	// <html lang> is set on the server for the first page; keep it right after client-side language switches
 	$effect(() => {
 		document.documentElement.lang = lang();
@@ -31,13 +37,13 @@
 	);
 	// the journal is Russian-only for now
 	const nav = $derived([
-		{ href: '/', label: T.objects },
+		{ href: '/#obekty', label: T.objects },
 		{ href: '/#uslugi', label: T.services },
 		{ href: '/kak-kupit', label: T.buy },
-		...(data.journal && lang() === 'ru' ? [{ href: '/zhurnal', label: T.journal }] : []),
+		...(data.journal && lang() === 'ru' ? [{ href: '/zhurnal', label: T.journal, extra: true }] : []),
 		{ href: '/kontakty', label: T.contact }
 	]);
-	const isActive = (href) => (href.startsWith('/#') ? false : href === '/' ? path() === '/' || path().startsWith('/objects') : path().startsWith(href));
+	const isActive = (href) => (href === '/#obekty' ? path().startsWith('/objects') : href.startsWith('/#') ? false : path().startsWith(href));
 	// pages that exist in every language (the journal and printable cards are Russian-only)
 	const multilingual = $derived(!path().startsWith('/zhurnal') && !bare);
 	const abs = (p) => `https://sea-estate.com${p === '/' ? '' : p}`;
@@ -69,14 +75,14 @@
 {#if bare}
 	<main id="main">{@render children()}</main>
 {:else}
-<Stage properties={data.properties ?? []} />
+{#if staged || !home}<Stage properties={data.properties ?? []} />{/if}
 
-<header class:solid={(y > 40 && path() !== '/') || stage.sheet} class:cine={stage.cine}>
+<header class:solid={(y > 40 && path() !== '/poberezhe') || path() === '/kontakty' || stage.sheet} class:cine={stage.cine && !home}>
 	<a class="mark" href={L('/')} aria-label={T.home}><Logo /></a>
 	<nav aria-label={T.main}>
 		<ul>
 			{#each nav as item}
-				<li>
+				<li class:extra={item.extra}>
 					<a href={L(item.href)} aria-current={isActive(item.href) ? 'page' : undefined}>
 						<span>{item.label}</span><span aria-hidden="true">{item.label}</span>
 					</a>
@@ -110,7 +116,7 @@
 	{@render children()}
 </main>
 
-{#if path() !== '/'}
+{#if !home && path() !== '/poberezhe'}
 	<div class="sitefoot"><SiteFooter /></div>
 {/if}
 
@@ -144,7 +150,7 @@
 			opacity 0.9s var(--ease);
 	}
 	header.solid {
-		background: rgba(6, 19, 26, 0.82);
+		background: var(--bar, rgba(6, 19, 26, 0.82));
 		backdrop-filter: blur(10px);
 		border-bottom: 1px solid var(--line);
 		padding-block: 16px;
@@ -197,6 +203,10 @@
 	}
 	header > nav:first-of-type {
 		margin-left: auto;
+	}
+	nav a,
+	.mark {
+		white-space: nowrap;
 	}
 	.langs {
 		display: flex;
@@ -259,8 +269,14 @@
 			display: none;
 		}
 		.langs.open {
-			background: rgba(6, 19, 26, 0.9);
+			background: var(--bar, rgba(6, 19, 26, 0.9));
 			outline: 1px solid var(--line);
+		}
+	}
+	/* the journal moves to the footer: four links do not fit next to the logo */
+	@media (max-width: 480px) {
+		nav li.extra {
+			display: none;
 		}
 	}
 	/* narrow phones (≤380px): the wordmark touched «Как купить» */
